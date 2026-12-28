@@ -32,20 +32,24 @@ Two things are written without encryption, because other programs have to read t
 - 64-bit Windows with .NET Framework 4.8. It was made and tested on Windows 11.
 - A gadget sidebar, such as [8GadgetPack](https://8gadgetpack.net/). Windows no longer comes with one.
 
-## Build and install
+## Install
 
-There's nothing to download first: the build uses the C# compiler that comes with Windows. In Windows PowerShell 5.1:
+Download `ClipboardPanel.gadget` from [Releases](https://github.com/gezusk/clipboard-panel/releases/latest) and open it. It isn't signed, so Windows shows "Unknown Publisher".
+
+To install a newer version over an older one, close the panel and restart the sidebar first.
+
+## Build it yourself
+
+The build needs nothing extra: it uses the C# compiler that comes with Windows. In Windows PowerShell 5.1:
 
 ```powershell
 powershell -NoProfile -Sta -ExecutionPolicy Bypass -File .\build.ps1
 Invoke-Item .\dist\ClipboardPanel.gadget
 ```
 
-The build runs every test before it makes the gadget. The tests use made-up clips, and never touch your clipboard or saved clips. The gadget isn't signed, so Windows shows "Unknown Publisher". To sign it yourself, give `-SignWith` a script that signs the file it gets as `-Path`.
+The build runs every test before it makes the gadget. The tests use made-up clips, and never touch your clipboard or saved clips. To sign the gadget yourself, give `-SignWith` a script that signs the file it gets as `-Path`.
 
-GitHub also builds and tests it on every push to `main`. It doesn't sign it or offer it for download.
-
-To install a newer version over an older one, close the panel and restart the sidebar first.
+GitHub also builds and tests it on every push to `main`. It doesn't sign it. The downloads under Releases are added by hand.
 
 ## What's here
 
