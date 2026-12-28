@@ -1,0 +1,67 @@
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>Clipboard Panel settings</title>
+<link rel="stylesheet" type="text/css" href="settings.css">
+<script type="text/javascript" src="settings.js"></script>
+</head>
+<body>
+<div id="problem"></div>
+<div id="all">
+  <div id="tabs"><div id="to-clips" class="on" style="left:1px; width:58px">Clips</div><div id="to-colors" style="left:59px; width:64px">Colors</div><div id="to-font" style="left:123px; width:54px">Font</div><div id="to-background" style="left:177px; width:122px">Background</div></div>
+  <div id="clips-page" class="page">
+  <div id="note" class="yellow"></div>
+  <div class="part">
+    <h3>Clear clips</h3>
+    <div class="line"><input type="radio" name="clear" id="after"><label for="after"> After</label> <input type="text" class="box number" id="days" maxlength="3"> <label for="after">days</label><input type="radio" name="clear" id="never"><label for="never"> Never</label></div>
+  </div>
+  <div class="part">
+    <h3>Clips to save</h3>
+    <div class="line"><span class="what">Number of clips</span><input type="text" class="box number" id="clips" maxlength="4"></div>
+    <div class="line"><span class="what">Images use up to</span><input type="text" class="box number" id="images" maxlength="4"> MB</div>
+    <div id="slot"><div class="small" id="pins">Pinned clips are never cleared.</div><div class="yellow" id="warn"></div></div>
+  </div>
+  <div class="part last">
+    <h3><input type="checkbox" id="on"><label for="on"> Jump to search with</label></h3>
+    <div class="line"><input type="text" class="box" id="keys" readonly></div>
+    <div class="small" id="said"></div>
+  </div>
+  </div>
+  <div id="colors-page" class="page" style="display:none">
+    <div id="rows">
+      <div id="row-background" class="row" data-color="background" style="top:0">Background<div id="now-background" class="now"></div><div id="code-background" class="code"></div></div>
+      <div id="row-highlight" class="row" data-color="highlight" style="top:27px">Highlight<div id="now-highlight" class="now"></div><div id="code-highlight" class="code"></div></div>
+      <div id="row-textColor" class="row" data-color="textColor" style="top:54px">Text<div id="now-textColor" class="now"></div></div>
+      <div id="automatic"><input type="checkbox" id="auto"><label for="auto"> Automatic</label></div>
+    </div>
+    <h3 id="which"></h3>
+    <div id="hard" class="yellow">This may be hard to read on this background.</div>
+    <div id="square"><img src="images/square.png" width="226" height="118"><img id="ring" src="images/ring.png" width="13" height="13"></div>
+    <div id="hue"><img src="images/hue.png" width="19" height="118"><div id="hueAt"></div></div>
+    <div id="tiles"></div>
+    <div id="typed">Code<input type="text" class="box" id="code" maxlength="7"></div>
+    <div class="reset" id="reset-colors">Reset appearance</div>
+  </div>
+  <div id="font-page" class="page" style="display:none">
+    <h3 id="fontHead">Interface font</h3>
+    <input type="text" id="jump" maxlength="40">
+    <div id="fonts"><div id="names"></div></div>
+    <div class="gray" style="top:264px">Type a name to jump to it.</div>
+    <div id="sizeLine">Size<input type="text" class="box number" id="size" maxlength="2"><span>8 to 20</span></div>
+    <div class="gray" style="top:325px">Clips keep the font they were copied in.</div>
+    <div class="reset" id="reset-font">Reset appearance</div>
+  </div>
+  <div id="background-page" class="page" style="display:none">
+    <h3 id="wall-head">Wallpaper</h3>
+    <div id="wall-note" class="yellow"></div>
+    <div id="walls"><div id="wall-none" class="wall" data-wall="none" style="left:16px; top:61px"></div><div class="named" style="left:16px; top:112px">None</div><div id="wall-dusk" class="wall" data-wall="dusk" style="left:106px; top:61px"></div><div class="named" style="left:106px; top:112px">Dusk</div><div id="wall-waves" class="wall" data-wall="waves" style="left:196px; top:61px"></div><div class="named" style="left:196px; top:112px">Waves</div><div id="wall-wood" class="wall" data-wall="wood" style="left:16px; top:128px"></div><div class="named" style="left:16px; top:179px">Wood</div><div id="wall-own" class="wall" data-wall="own" style="left:106px; top:128px">+</div><div class="named" id="browse" style="left:106px; top:179px">Browse...</div></div>
+    <div id="fitLine">Fit<br><select id="fit"><option value="fill">Fill</option><option value="fit">Fit</option><option value="tile">Tile</option></select></div>
+    <div id="dimLine"><div class="what">Dim</div><div id="dim" class="slide"><div class="track"></div><div id="dim-done" class="done"></div><div id="dim-knob" class="knob"></div></div><div id="dim-said" class="said"></div></div>
+    <h3 id="through-head">Transparency</h3>
+    <div id="throughLine"><div id="through" class="slide"><div class="track"></div><div id="through-done" class="done"></div><div id="through-knob" class="knob"></div></div><div id="through-said" class="said"></div><div class="end" style="left:0">Solid</div><div class="end" style="left:153px">See-through</div></div>
+    <div id="overLine"><input type="checkbox" id="over"><label for="over"> Solid while the mouse is over it</label></div>
+    <div class="reset" id="reset-background">Reset appearance</div>
+  </div>
+</div>
+</body>
+</html>

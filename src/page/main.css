@@ -1,0 +1,93 @@
+/* For Internet Explorer's old page mode: widths include padding, and there's no flexbox, rounding or :hover on rows.
+   Anything that depends on the panel's size is set by the page (see layout). The sizes here are for 280 by 1000. */
+body { margin: 0; padding: 0; overflow: hidden; width: 280px; height: 1000px; font-family: "Segoe UI"; font-size: 13px; color: #ffffff; cursor: default; }
+#frame { position: absolute; top: 1px; left: 1px; width: 278px; height: 998px; overflow: hidden; }
+
+#bar { position: relative; width: 278px; height: 46px; }
+#search { position: absolute; top: 8px; left: 9px; width: 223px; height: 30px; }
+/* One wide picture: its left part, and its rounded right end. */
+#sleft { position: absolute; top: 0; left: 0; width: 213px; height: 30px; background: url(images/search.png) no-repeat left top; }
+#sright { position: absolute; top: 0; left: 213px; width: 10px; height: 30px; overflow: hidden; background: url(images/search.png) no-repeat right top; }
+.on #sleft, .on #sright { background-image: url(images/search-on.png); }
+#q { position: absolute; top: 5px; left: 30px; width: 167px; height: 20px; padding: 1px 0 0; border: 0; background: #12181e; color: #ffffff; font-family: "Segoe UI"; font-size: 13px; }
+#hint { position: absolute; top: 6px; left: 31px; width: 160px; height: 18px; color: #9aa8b4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; }
+/* Lies over the x that Internet Explorer draws by itself, which needs a full click. */
+#clear { display: none; position: absolute; top: 5px; left: 177px; }
+#funnel { position: absolute; top: 5px; left: 199px; }
+#pause { position: absolute; top: 8px; left: 240px; }
+
+/* The gap after a pill is padding. The page sets each pill's width (see fit), or one at the end of a row could be split in two.
+   Rounded ends come from one picture: its left end in .cap, and the rest, up to its right end, behind the words. */
+.pill { float: left; height: 24px; margin-bottom: 6px; padding-right: 6px; font-size: 12px; white-space: nowrap; }
+.pill .cap { float: left; width: 10px; height: 24px; overflow: hidden; background: url(images/pill.png) no-repeat left top; }
+.pill .in { float: left; height: 24px; padding: 3px 10px 0 0; background: url(images/pill.png) no-repeat right top; }
+.lit { color: #1a1300; }
+.lit .cap, .lit .in { background-image: url(images/pill-on.png); }
+
+#labels { display: none; position: relative; width: 278px; padding: 0 0 2px 9px; overflow: hidden; }
+#labels .off { margin: 1px -4px -3px 4px; }
+
+#filters { display: none; position: absolute; z-index: 5; top: 44px; left: 9px; width: 260px; padding: 10px 5px 10px 11px; border: 1px solid #45525e; background: #232d37; }
+#filters .head { clear: both; padding: 4px 0 6px; font-weight: bold; }
+#filters .box { position: relative; clear: both; width: 236px; height: 28px; padding: 4px 24px 0 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid #45525e; background: #12181e; }
+#filters .arrow { position: absolute; top: 8px; left: 215px; font-size: 9px; color: #9aa8b4; }
+#filters .link { color: #86c5f4; }
+#filters .back { clear: both; padding: 0 0 8px; }
+#filters .foot { position: relative; clear: both; width: 236px; height: 36px; }
+#filters .foot .link { position: absolute; top: 14px; left: 0; }
+#filters .go { position: absolute; top: 10px; left: 166px; width: 70px; height: 26px; padding-top: 4px; background: #f2b63c; color: #1a1300; font-weight: bold; text-align: center; }
+#days { position: relative; width: 236px; height: 222px; }
+#days div { position: absolute; width: 33px; height: 26px; padding-top: 4px; text-align: center; }
+#days .month { top: 0; left: 40px; width: 156px; font-weight: bold; }
+#days .turn { top: 0; color: #cfd9e1; font-weight: bold; }
+#days .wd { top: 30px; color: #9aa8b4; font-size: 11px; }
+#days .later { color: #5c6974; }
+#days .today { border: 1px solid #cfd9e1; padding-top: 3px; }
+#days .between { background: #6b511a; }
+#days .end { background: #f2b63c; color: #1a1300; font-weight: bold; }
+
+#tabs { position: relative; width: 278px; height: 38px; border-bottom: 1px solid #323d48; }
+#tabs div { position: absolute; top: 0; width: 70px; height: 37px; padding-top: 9px; text-align: center; }
+#tabs div.on { background: #2a3540; border-bottom: 3px solid #f2b63c; }
+
+#tabs .badge { position: absolute; top: 3px; left: 38px; width: 28px; height: 16px; padding: 0; border: 0; background: url(images/badge.png) no-repeat; color: #1a1300; font-size: 10px; font-weight: bold; line-height: 15px; text-align: center; }
+#tabs .none { background: url(images/badge-none.png) no-repeat; color: #cfd9e1; }
+
+#paused, #notice, #problem { display: none; width: 278px; padding: 7px 11px; }
+#paused { background: #f2b63c; color: #1a1300; font-weight: bold; }
+#notice { background: #33414e; }
+#problem { padding: 16px 14px; background: #1d252d; }
+
+/* What's dragged to resize. The edges have a nearly invisible picture, or presses would fall through them. */
+#right, #bottom { position: absolute; z-index: 3; overflow: hidden; background: url(images/edge.png); }
+#right { cursor: e-resize; }
+#bottom { cursor: s-resize; }
+#corner { position: absolute; z-index: 4; cursor: se-resize; }
+
+#list { position: relative; width: 278px; height: 100px; overflow-x: hidden; overflow-y: auto; scrollbar-face-color: #45525e; scrollbar-track-color: #1d252d; scrollbar-arrow-color: #9aa8b4; scrollbar-shadow-color: #1d252d; scrollbar-highlight-color: #1d252d; scrollbar-3dlight-color: #1d252d; scrollbar-darkshadow-color: #1d252d; }
+.empty { padding: 26px 24px; text-align: center; color: #9aa8b4; }
+.row { position: relative; width: 100%; height: 50px; padding: 7px 10px 8px 48px; border-bottom: 1px solid #27313a; }
+.group { position: relative; width: 100%; height: 30px; background: #232d37; border-bottom: 1px solid #27313a; }
+.group img { position: absolute; top: 7px; left: 10px; }
+.group .name { position: absolute; top: 6px; left: 32px; width: 200px; height: 18px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group .many { position: absolute; top: 6px; right: 10px; color: #9aa8b4; }
+.hover { background: #2a3540; }
+.chosen { background: #33414e; }
+.copied { background: #4a3c17; }
+.open { position: absolute; top: 8px; left: 10px; width: 28px; height: 28px; overflow: hidden; background: url(images/clip-tile.png) no-repeat; }
+.open img { position: absolute; top: 2px; left: 2px; }
+.open img.drawn { top: 0; left: 0; }
+/* The clip that Ctrl+V would paste. The border takes its room from the padding, so nothing moves. */
+.ready { border: 2px solid #f2b63c; padding: 5px 8px 7px 46px; }
+.ready .open { top: 6px; left: 8px; }
+.body { width: 100%; overflow: hidden; }
+.secret .body { padding-right: 60px; }
+.t { width: 100%; height: 18px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hit { background: #6b511a; }
+.s { width: 100%; color: #9aa8b4; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thumb { display: block; margin-bottom: 4px; }
+.gone .t, .gone .s { color: #6f7d89; }
+.gone .open img, .gone .thumb { filter: alpha(opacity=35); }
+.small { height: 22px; padding: 1px 10px; border: 1px solid #586675; background: #26313b; font-size: 12px; }
+.keep { position: absolute; top: 13px; right: 10px; width: 48px; padding: 1px 0; text-align: center; }
+.ready .keep { top: 11px; right: 8px; }

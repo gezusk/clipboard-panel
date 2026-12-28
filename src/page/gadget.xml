@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<gadget>
+  <name>Clipboard Panel</name>
+  <namespace>ClipboardPanel</namespace>
+  <version>1.0.0.0</version>
+  <author name="Clipboard Panel" />
+  <copyright>2026</copyright>
+  <description>Keeps what you copy: text, media and files, each on its own tab. Saved clips are encrypted to your Windows account.</description>
+  <icons>
+    <icon height="64" width="64" src="images/icon.png" />
+  </icons>
+  <hosts>
+    <host name="sidebar">
+      <base type="HTML" apiVersion="1.0.0" src="main.html" />
+      <permissions>Full</permissions>
+      <platform minPlatformVersion="1.0" />
+    </host>
+  </hosts>
+</gadget>

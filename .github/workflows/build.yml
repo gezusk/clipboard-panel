@@ -1,0 +1,37 @@
+# Builds, tests and signs the gadget. Get it from the finished run, under Artifacts.
+name: Signed gadget
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  gadget:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      # The secrets go only to this step, which runs only this repository's own scripts.
+      - name: Build, test and sign
+        shell: cmd
+        env:
+          SIGN_PFX: ${{ secrets.SIGN_PFX }}
+          SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
+        run: powershell -NoProfile -Sta -ExecutionPolicy Bypass -File build.ps1 -SignWith "%GITHUB_WORKSPACE%\.github\scripts\sign.ps1"
+
+      - name: SHA-256
+        shell: powershell
+        run: Get-FileHash dist\ClipboardPanel.gadget -Algorithm SHA256 | Format-List
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ClipboardPanel
+          path: dist/ClipboardPanel.gadget
+          if-no-files-found: error
