@@ -19,10 +19,7 @@ function Save-Image([string]$Path, [int]$W, [int]$H, [scriptblock]$Draw) {
 }
 function Add-Signature([string]$Path, [string]$What) {
     & $SignWith -Path $Path
-    # A PC that doesn't know who issued the certificate calls the signature unknown, not valid. GitHub's are like that.
-    $s = Get-AuthenticodeSignature $Path
-    if (-not $s.SignerCertificate -or -not $s.TimeStamperCertificate -or $s.Status -notin 'Valid', 'UnknownError', 'NotTrusted') { throw "$What was not signed: $($s.Status)." }
-    if ($s.Status -ne 'Valid') { "$What is signed, but this PC doesn't know who issued the certificate." }
+    if ((Get-AuthenticodeSignature $Path).Status -ne 'Valid') { throw "$What was not signed." }
 }
 function New-Cab([string]$From, [string]$To) {
     $lines = '.OPTION EXPLICIT', ".Set DiskDirectoryTemplate=""$(Split-Path $To)""", ".Set CabinetNameTemplate=$(Split-Path $To -Leaf)", '.Set MaxDiskSize=0', '.Set Cabinet=on', '.Set Compress=on',

@@ -43,7 +43,7 @@ Invoke-Item .\dist\ClipboardPanel.gadget
 
 The build runs every test before it makes the gadget. The tests use made-up clips, and never touch your clipboard or saved clips. The gadget isn't signed, so Windows shows "Unknown Publisher". To sign it yourself, give `-SignWith` a script that signs the file it gets as `-Path`.
 
-GitHub also builds, tests and signs the gadget on every push to `main`. The finished gadget is under Artifacts in the run. This needs two repository secrets: `SIGN_PFX` (the code-signing certificate's .pfx file, as base64) and `SIGN_PFX_PASSWORD`. Without them the run fails, so an unsigned gadget is never handed out. Mind that a signature shows everything in the certificate to anyone who has the file.
+GitHub also builds and tests it on every push to `main`. It doesn't sign it or offer it for download.
 
 To install a newer version over an older one, close the panel and restart the sidebar first.
 
@@ -55,5 +55,5 @@ To install a newer version over an older one, close the panel and restart the si
 | `src/helper` | the C# helper that records, saves, searches and draws |
 | `tests` | the tests. `FullSizeTest.ps1` tries 2,000 clips and is run by hand. |
 | `build.ps1` | builds and tests the gadget |
-| `.github` | builds and signs it on GitHub |
+| `.github` | builds and tests it on GitHub |
 | `Check-Panel.ps1` | shows how the installed panel is doing. It only reads. |
