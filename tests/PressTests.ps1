@@ -14,11 +14,11 @@ $id = (View $p).rows[1].id
 $script:down = $true; $script:at = At 100 100
 Check 'press' $p.Press($id, 'row') '{}'
 Pump { $script:written } 1; Check 'nothing happens while the button is down' ($null -eq $script:written) $true
-$script:down = $false; Pump { $script:written }
+$t = [Diagnostics.Stopwatch]::StartNew(); $script:down = $false; Pump { $script:written }
 Check 'letting go copies' "$($script:written.GetData('UnicodeText', $false)) $(Titles2 $p)" 'one one,two'
 $v = View $p; Check 'the copied clip flashes' "$($v.rows[0].copied) $($v.rows[1].copied)" 'True False'
-$before = $p.Version(); $t = [Diagnostics.Stopwatch]::StartNew(); Pump { $p.Version() -ne $before } 3
-Check "and stops after 0.6 seconds (took $($t.ElapsedMilliseconds) ms)" "$((View $p).rows[0].copied) $($t.ElapsedMilliseconds -gt 300 -and $t.ElapsedMilliseconds -lt 900)" 'False True'
+$before = $p.Version(); Pump { $p.Version() -ne $before } 3
+Check "and stops after 0.6 seconds (took $($t.ElapsedMilliseconds) ms)" "$((View $p).rows[0].copied) $($t.ElapsedMilliseconds -ge 580 -and $t.ElapsedMilliseconds -lt 1200)" 'False True'
 $script:written = $null; Pump { $false } 1; Check 'one press copies once' ($null -eq $script:written) $true
 
 $script:down = $true; [void]$p.Press($id, 'row'); $script:at = At 100 110; Pump { $script:dragged }

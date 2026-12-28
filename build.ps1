@@ -2,7 +2,8 @@
 # -Picture: a .png name for pictures of the finished page. -SignWith: a script of your own that signs one file,
 # given as -Path. Then the helper and the gadget are signed. A zip can't be signed, so a signed gadget is packed as a cab, which
 # the sidebar also opens. Mind that a signature shows everything in the certificate to anyone who has the file.
-param([string]$Picture, [string]$SignWith)
+# -AtOnce: how many test programs run side by side. Too many for the PC, and the checks that measure time fail.
+param([string]$Picture, [string]$SignWith, [int]$AtOnce = 2 * [Environment]::ProcessorCount)
 $ErrorActionPreference = 'Stop'
 $src = Join-Path $PSScriptRoot 'src'
 $dist = Join-Path $PSScriptRoot 'dist'
@@ -224,16 +225,19 @@ try {
         together = "PageTests.ps1 -Mode sidebar,broken,open,real -Page '$work'"
         checkup  = "CheckPanelTests.ps1 "
     }
+    $busy = @()
     $running = foreach ($p in $parts.GetEnumerator()) {
+        while (@($busy | Where-Object { -not $_.Process.HasExited -and $_.Since.Elapsed.TotalMinutes -lt 3 }).Count -ge $AtOnce) { Start-Sleep -Milliseconds 100 }
         $run = "& '$PSScriptRoot\tests\$($p.Value.Split(' ')[0])' $($p.Value.Substring($p.Value.IndexOf(' '))) -Dll '$work\ClipboardPanel.dll'; exit `$LASTEXITCODE"
         $code64 = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($run))
         $made1 = Start-Process powershell.exe -ArgumentList "-NoProfile -Sta -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand $code64" -NoNewWindow -PassThru -RedirectStandardOutput "$work.$($p.Key).log" -RedirectStandardError "$work.$($p.Key).err"
         [void]$made1.Handle   # keeps the exit code readable
-        [pscustomobject]@{ Name = $p.Key; Process = $made1 }
+        $one = [pscustomobject]@{ Name = $p.Key; Process = $made1; Since = [Diagnostics.Stopwatch]::StartNew() }
+        $busy += $one; $one
     }
     $bad = @()
     foreach ($r in $running) {
-        if (-not $r.Process.WaitForExit(180000)) { $r.Process.Kill(); $r.Process.WaitForExit() }
+        if (-not $r.Process.WaitForExit([Math]::Max(0, 180000 - $r.Since.ElapsedMilliseconds))) { $r.Process.Kill(); $r.Process.WaitForExit() }
         Get-Content "$work.$($r.Name).log"
         if ($r.Process.ExitCode -ne 0) { $bad += $r.Name; Get-Content "$work.$($r.Name).err" }
     }
