@@ -28,7 +28,7 @@ try {
     Check 'while the panel is open' "$(Line $page 'Panel') / $(Line $page 'Encrypted')" "version 2.0.361.1, open, 3 saved clips, 1 KB / your words aren't in any of the 9 files"
     '== Things to find'
     Put "$tmp\saved\page\look\see-2.png" $sealed 2; Check 'an old see-through picture' (Line (Run @{}) 'Left behind') '1 see-through picture'; [IO.File]::Delete("$tmp\saved\page\look\see-2.png")
-    Put "$tmp\saved\open\$('b' * 32)\Clip.png" $sealed 1500; Put "$tmp\saved\open\$('c' * 32)\Clip.txt" $sealed 1500; Put "$tmp\saved\list.dat.bad" $sealed 5
+    Put "$tmp\saved\open\$('b' * 32)\Clip.png" $sealed 1560; Put "$tmp\saved\open\$('c' * 32)\Clip.txt" $sealed 1560; Put "$tmp\saved\list.dat.bad" $sealed 5
     Check 'old temporary copies and a damaged list' (Line (Run @{}) 'Left behind') '2 temporary copies, 1 damaged list'
     foreach ($e in 'UTF8', 'Unicode') { Put "$tmp\saved\oops.txt" ([Text.Encoding]::$e.GetBytes('x my Purple Elephant 42 here')) 5; $page = Run @{ Phrase = 'purple elephant 42' }; Check "words saved unencrypted ($e)" (Line $page 'Encrypted') 'FOUND unencrypted in: / saved\oops.txt'; Check 'and they aren''t repeated' (($page -join ' ') -match 'elephant') $false }
     $held = [IO.File]::Open("$tmp\saved\oops.txt", 'Open', 'ReadWrite', 'None'); $page = Run @{ Phrase = 'purple elephant 42' }; $held.Dispose(); Check 'a file that can''t be read is said, not skipped quietly' ((Line $page 'Encrypted') -like "*1 couldn't be read*") $true
