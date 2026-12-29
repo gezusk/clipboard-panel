@@ -55,6 +55,9 @@ public static class Real {
     }
 }
 '@
+# Windows makes no window taller than the real screen, not even one that's off it, and the panel is 1,000 high here.
+$high = [Windows.Forms.SystemInformation]::VirtualScreen.Height
+if ($high -lt 1000 -and -not $env:CI) { "The window checks were left out: they need a screen at least 1,000 pixels high, and this one is $high."; 'All 0 passed'; return }
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ClipboardPanelWindow-' + [guid]::NewGuid().ToString('N')); [void](New-Item -ItemType Directory $tmp)
 $w = $null
 try {

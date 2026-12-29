@@ -18,6 +18,15 @@ jobs:
         with:
           persist-credentials: false
 
+      # Its screen is 768 high, and Windows makes no window taller than the screen. The window checks need 1,000.
+      - name: Use a larger screen
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          $s = [Windows.Forms.SystemInformation]::VirtualScreen; "The screen is $($s.Width) x $($s.Height)"
+          if ($s.Height -lt 1000) { exit 1 }
+
       - name: Build and test
         shell: cmd
         run: powershell -NoProfile -Sta -ExecutionPolicy Bypass -File build.ps1
