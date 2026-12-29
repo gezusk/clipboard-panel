@@ -15,7 +15,7 @@ namespace ClipboardPanel
 {
     public class AlreadyOpenException : Exception
     {
-        public AlreadyOpenException() : base("Clipboard Panel is already open") { }
+        public AlreadyOpenException() : base("Your clips are open in the Clipboard Panel gadget. Close the gadget, and they'll show here") { }
     }
 
     public class State

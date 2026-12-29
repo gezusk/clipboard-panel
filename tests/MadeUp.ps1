@@ -77,7 +77,7 @@ function NewPanel {
     $p.Pointer = { $script:at }; $p.LeftDown = { $script:down }
     $p.DoDrag = { param($d) $script:dragged = $d; if ($script:duringDrag) { & $script:duringDrag }; $true }
     $p.AskText = { param($title, $label, $now) $script:asked = "$title/$label/$now"; if ($null -eq $script:typed) { [NullString]::Value } else { $script:typed } }
-    $p.RoomFor = { New-Object Drawing.Rectangle 0, 0, 5120, 1392 }; $p.GadgetFolder = ''
+    $p.RoomFor = { New-Object Drawing.Rectangle 0, 0, 5120, 1392 }; $p.PageFolder = ''
     Standing-In $p.Opener
     $p
 }

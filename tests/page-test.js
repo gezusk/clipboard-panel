@@ -1,10 +1,7 @@
-// A stand-in sidebar and helper, then the checks. Loaded before main.js by PageTests.ps1.
-// It runs in the same old page mode as the gadget, so it has the same limits: no JSON, no querySelector, no addEventListener.
-var dropFiles = []; function setDropFiles(names) { dropFiles = names ? names.split("|") : []; }
-var calls = [], registry = {}, out = [], done = false, boom = 0, created = 0;
-var CLASS = "HKCU\\Software\\Classes\\CLSID\\{A4E0C6D1-53B7-4F0E-8A2B-91D7C35E6F28}\\InprocServer32\\";
+// A stand-in helper, then the checks. Loaded before main.js by PageTests.ps1.
+// It runs in the same old page mode as the panel, so it has the same limits: no JSON, no querySelector, no addEventListener.
+var calls = [], out = [], done = false, boom = 0, created = 0;
 var PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-if (MODE !== "sidebar") window.System = { Gadget: { path: "C:\\Gadgets\\Clipboard Panel.gadget" }, Shell: { itemFromFileDrop: function (data, i) { return data && dropFiles[i] ? { path: dropFiles[i] } : null; } } }; // otherwise PageTests.ps1 hands it in
 
 function each(a, f) { for (var i = 0; i < a.length; i++) f(a[i], i); }
 function pick(a, f) { var r = []; each(a, function (x) { if (f(x)) r.push(x); }); return r; }
@@ -17,7 +14,7 @@ function text(o) {
 }
 
 var fake = {
-  fade: 0, over: 0, busy: false, shots: [], pictured: 0, asked: "", same: false, cantDraw: false,
+  covered: false, locked: false, fade: 0, over: 0, busy: false, shots: [], pictured: 0, asked: "", same: false, cantDraw: false,
   version: 1, looks: 1, look: { usual: true, font: "Segoe UI", fontSize: 10, clip: "#ffffff", colors: {} }, pictures: {}, room: 1392, size: { width: 280, height: 1000, done: true, background: "images/panel.png" }, labels: [], choices: { date: "", first: "", last: "", types: [], offered: ["Plain text", "Formatted text", "Links", "Pictures", "Audio", "Video", "Documents", "Spreadsheets", "PDFs", "Scripts", "Folders", "Other files"], from: "", today: "2026-12-26" }, words: "", shortcut: 0, front: false, reading: false, paused: false, notice: "", arrivals: 7, arrivedIn: "files", broken: false,
   lists: { text: [], media: [], files: [], pinned: [] },
   add: function (tab, o) {
@@ -38,9 +35,9 @@ function spot(n) { var a = n.getBoundingClientRect(), b = el("list").getBounding
 function where() { var r = []; each(rows().slice(0, 3), function (n) { r.push(spot(n), spot(within(n, "open")[0]), spot(within(n, "t")[0]), spot(within(n, "s")[0])); }); return r.join(" "); }
 function chosen() { var r = []; each(rows(), function (n) { if (has(n, "chosen")) r.push(title(n)); }); return r.join(","); }
 function inside(id, right) { var n = el(id); return n.offsetWidth > 0 && n.offsetLeft >= 0 && n.offsetLeft + n.offsetWidth <= right; }
-function hidden() { var r = []; each(["frame", "right", "bottom", "corner"], function (id) { r.push(/opacity=0\)/.test(el(id).style.filter) ? 1 : 0); }); return r.join(""); }
+function hidden() { return fake.covered; }
 var helper = {
-  Start: function (f) { calls.push("start " + f); return MODE === "open" ? '{"error":"Clipboard Panel is already open"}' : "{}"; },
+  Begin: function () { calls.push("begin"); return MODE === "open" ? '{"error":"Clipboard Panel is already open"}' : MODE === "gadget" && count("begin") < 2 ? '{"error":"The gadget has them"}' : "{}"; },
   Stop: function () { calls.push("stop"); },
   Version: function () { return fake.version; },
   View: function (tab, first, count) {
@@ -68,10 +65,13 @@ var helper = {
   StartResize: function (edge) { calls.push("resize " + edge); return "{}"; },
   PanelSize: function () { calls.push("size"); return text(fake.size); },
   Fade: function (busy) { fake.busy = busy; return busy && fake.fade ? "0 " + fake.over : fake.fade + " " + fake.over; },
-  CatchMouse: function (on) { fake.caught = on + " " + hidden(); },
-  Shot: function (n, white) { fake.shots.push(n.id + " " + n.style.backgroundColor + " " + (n.style.filter || "plain")); return !fake.cantDraw; },
-  SeeThrough: function (showing, left, top, width, height) { fake.asked = [showing, left, top, width, height].join(" "); if (fake.same && showing) return '{"picture":""}'; return '{"picture":"look/see-' + (++fake.pictured) + '.png"}'; },
-  Shortcut: function () { return fake.shortcut; },
+  Cover: function (on) { fake.covered = on; calls.push("cover " + on); },
+  Locked: function () { return fake.locked; },
+  StartMove: function () { calls.push("move"); return "{}"; },
+  PanelMenu: function () { calls.push("panelmenu"); return "{}"; },
+  Shot: function (n, white) { fake.shots.push(n.id + " " + n.style.backgroundColor); return !fake.cantDraw; },
+  SeeThrough: function (showing, left, top, width, height) { fake.asked = [showing, left, top, width, height].join(" "); if (!(fake.same && showing)) fake.pictured++; return "{}"; },
+  Shortcut: function () { if (fake.onLook) fake.onLook(); return fake.shortcut; },
   InFront: function () { return fake.front; },
   Type: function () { calls.push("type"); fake.front = true; return "{}"; },
   Leave: function () { calls.push("leave"); fake.front = false; return "{}"; },
@@ -80,7 +80,6 @@ var helper = {
   Icon: function (key) { calls.push("icon " + key); return key === ".none" ? "" : PNG; },
   Press: function (id, part) { calls.push("press " + id + " " + part); return "{}"; },
   Hover: function (id) { calls.push("hover " + id); return "{}"; },
-  Drop: function (words, files) { calls.push("drop " + words + "|" + files); return "{}"; },
   Pin: function (id, on) { calls.push("pin " + id + " " + on); return "{}"; },
   Keep: function (id) { calls.push("keep " + id); return "{}"; },
   Delete: function (id) {
@@ -91,21 +90,12 @@ var helper = {
   Menu: function (id) { calls.push("menu " + id); return "{}"; },
   Pause: function (on) { calls.push("pause " + on); fake.paused = on; fake.version++; return "{}"; }
 };
-window.ActiveXObject = function (name) {
-  if (MODE === "real" && name !== "WScript.Shell") return window.external;
-  if (name === "WScript.Shell") return {
-    ExpandEnvironmentStrings: function (s) { return s.replace("%LOCALAPPDATA%", MODE === "real" ? REAL_FOLDER : "C:\\Local"); },
-    RegWrite: function (k, v) { registry[k] = v; },
-    RegDelete: function (k) {
-      for (var o in registry) if (o !== k && o.indexOf(k) === 0 && o.charAt(o.length - 1) === "\\") throw new Error("has subkeys: " + k);
-      for (var v in registry) if (v.indexOf(k) === 0) delete registry[v];
-    }
-  };
-  if (MODE === "broken") throw new Error("Automation server can't create object");
-  if (name !== "ClipboardPanel.Panel" || registry[CLASS] !== "mscoree.dll") throw new Error("not registered");
-  calls.push("codebase " + registry[CLASS + "CodeBase"]); calls.push("assembly " + registry[CLASS + "Assembly"]);
+// The page asks the program for its helper. A page can't replace window.external, so main.js is given this one by PageTests.ps1.
+function theHelper() {
+  if (MODE === "real") return window.external;
+  if (MODE === "broken") throw new Error("made up");
   return helper;
-};
+}
 
 function el(id) { return document.getElementById(id); }
 function has(n, c) { return (" " + n.className + " ").indexOf(" " + c + " ") >= 0; }
@@ -121,6 +111,7 @@ function mouse(node, type, button, x, y) {
 }
 function click(node) { mouse(node, "mousedown", 1); mouse(node, "mouseup", 1); mouse(node, "click"); }
 function middle(node) { mouse(node, "mousedown", 4); mouse(node, "mouseup", 4); }
+function under() { return String(el("bg").src).replace(/^.*\/(images|look)\//, "$1/"); }
 function shown(id) { return el(id).offsetHeight > 0 && el(id).style.display !== "none"; }
 function count(what) { return pick(calls, function (c) { return c.indexOf(what) === 0; }).length; }
 function last(what) { return pick(calls, function (c) { return c.indexOf(what) === 0; }).pop(); }
@@ -140,29 +131,26 @@ function step(f) { steps.push(f); }
 function run() { if (!steps.length) { done = true; return; } var f = steps.shift(); f(); setTimeout(run, 400); } // longer than one look for changes
 setTimeout(run, 900);
 
-if (MODE === "sidebar") step(function () {
-  check("sidebar: the page can use what the sidebar hands it", last("codebase"), "codebase file:///C:/Gadgets/Clipboard Panel.gadget/ClipboardPanel.dll");
-  check("sidebar: and starts", shown("problem") ? words(el("problem")) : "started", "started");
-});
 if (MODE === "broken") step(function () {
-  var left = 0; for (var k in registry) left++;
-  check("no helper: says so", /couldn't load its helper/.test(words(el("problem"))), true);
-  check("no helper: the message has its own dark background", el("problem").currentStyle.backgroundColor.toLowerCase(), "#1d252d");
-  check("no helper: nothing left in the registry", left, 0);
+  check("no helper: says so", /couldn't start, so nothing is being kept/.test(words(el("problem"))), true);
+  check("no helper: the message stands out, in yellow", el("problem").currentStyle.backgroundColor.toLowerCase(), "#f2b63c");
 });
 if (MODE === "open") step(function () {
   check("already open: says so", /already open/.test(words(el("problem"))), true);
   check("already open: shows no list", count("view"), 0);
 });
+if (MODE === "gadget") {
+  step(function () { check("the gadget has the clips: says so", words(el("problem")), "The gadget has them."); fake.add("text", { title: "from the gadget" }); });
+  for (var gi = 0; gi < 4; gi++) step(function () { });
+  step(function () { check("once it's closed, they show by themselves", titles() + " " + shown("problem") + " " + count("begin"), "from the gadget false 2"); });
+}
 if (MODE === "normal") {
   step(function () {
-    var left = 0, names = [], icons = 0; for (var k in registry) left++;
+    var names = [], icons = 0;
     each(tabs(), function (t) { names.push(t.title); if (t.getElementsByTagName("img")[0].offsetWidth === 20) icons++; });
-    check("page mode is the one proven in the sidebar", document.documentMode, 5);
-    check("helper file", last("codebase"), "codebase file:///C:/Gadgets/Clipboard Panel.gadget/ClipboardPanel.dll");
-    check("saves in", last("start"), "start C:\\Local\\ClipboardPanel");
-    check("nothing left in the registry", left, 0);
-    check("background is set for the sidebar", el("bg").getAttribute("src") + " " + el("bg").style.width + " " + el("bg").style.height, "images/panel.png 280px 1000px");
+    check("page mode is the old one it was made for", document.documentMode, 5);
+    check("opened once", count("begin"), 1);
+    check("the background", under() + " " + el("bg").style.width + " " + el("bg").style.height, "images/panel.png 280px 1000px");
     check("tab names", names.join(","), "Text,Media,Files,Pinned");
     check("tab icons", icons, 4);
     check("starts on Text", has(tab("text"), "on"), true);
@@ -200,7 +188,6 @@ if (MODE === "normal") {
     check("without rebuilding the row", rows()[0] === firstRow, true);
     var keep = within(rows()[0], "keep")[0], t = within(rows()[0], "t")[0];
     check("Keep is on the row", keep.offsetLeft > 180 && keep.offsetLeft + keep.offsetWidth <= 278 && keep.offsetTop > 0, true);
-    // The sidebar takes a press that reaches the top of the page as the start of a drag, and the release never comes.
     mouse(keep, "mousedown", 1); check("Keep works from the press alone", last("keep"), "keep " + fake.lists.text[0].id);
     mouse(rows()[0], "mouseup", 1); mouse(rows()[0], "click"); check("Keep doesn't copy", count("press"), 2);
     click(keep); check("a full click keeps once", count("keep"), 2);
@@ -211,9 +198,11 @@ if (MODE === "normal") {
     check("pause works from the press alone", count("pause") + " " + last("pause"), "2 pause false");
     check("the panel can still be dragged by its title and empty space", reached, 2);
     fake.lists.text[0].secret = false; fake.version++;
-    check("the panel's menu replaces the sidebar's on a clip", mouse(within(rows()[1], "t")[0], "contextmenu", 0, 50, 200), false);
+    check("a clip has its own menu", mouse(within(rows()[1], "t")[0], "contextmenu", 0, 50, 200), false);
     check("the helper opens it for the right clip", last("menu"), "menu " + fake.lists.text[1].id);
-    check("the sidebar keeps its own menu elsewhere", mouse(el("bar"), "contextmenu", 0, 5, 5), true);
+    check("and not the panel's", count("panelmenu"), 0);
+    check("an empty part has the panel's", mouse(el("bar"), "contextmenu", 0, 5, 5) + " " + count("panelmenu"), "false 1");
+    check("the search box keeps Windows' own", mouse(el("q"), "contextmenu", 0, 60, 20) + " " + count("panelmenu"), "true 1");
     check("and the helper isn't asked", count("menu"), 1);
     mouse(rows()[1], "mouseover"); check("the row under the mouse is highlighted", has(rows()[1], "hover"), true);
     check("and the helper hears of it, for the preview", last("hover"), "hover " + fake.lists.text[1].id);
@@ -343,14 +332,14 @@ if (MODE === "keys") {
     fake.lists = { text: [], media: [], files: [], pinned: [] }; fake.shortcut = 0; fake.front = false;
     fake.add("text", { title: "old printer" }); fake.add("text", { title: "lunch" }); fake.add("text", { title: "The PRINTer prints <b>print</b>" });
     fake.add("files", { title: "print.pdf", look: "File" }); click(tab("text"));
-    check("the helper is told which window is the gadget's", last("attach"), "attach true");
+    check("the helper is told which window is the panel's", last("attach"), "attach true");
     check("the search box says what it's for", shown("hint") + " " + words(el("hint")), "true Search clips...");
     check("the search box fits beside Pause", inside("q", el("search").offsetWidth) && el("search").offsetLeft + el("search").offsetWidth < el("pause").offsetLeft, true);
     check("no numbers on the tabs, and no x", badges() + " " + shown("clear"), ". . . . false");
     window.reached = 0; document.attachEvent("onmousedown", function () { reached++; }); mouse(el("q"), "mousedown", 1); check("a press on the box puts the cursor there", cursorIn() + " " + count("type") + " " + reached, "true 1 0");
     el("q").blur(); mouse(el("hint"), "mousedown", 1); check("on its gray words too", cursorIn() + " " + reached, "true 0");
     mouse(el("search"), "mousedown", 1); check("the magnifying glass still drags the panel", reached, 1);
-    window.searches = count("search"); el("q").value = "pri"; setTimeout(function () { el("q").value = "print"; }, 60);
+    window.searches = count("search"); el("q").value = "pri"; fake.onLook = function () { if (shown("hint")) return; fake.onLook = null; el("q").value = "print"; }; // typed on at the page's next look at the box, before it can search
   });
   step(function () {
     check("typing searches once, for the last words", count("search") - searches + " " + last("search"), "1 search print");
@@ -426,7 +415,7 @@ if (MODE === "keys") {
 // Filters and groups
 function choice(what) { return pick(el("filters").getElementsByTagName("*"), function (n) { return n.getAttribute("data-do") === what; })[0]; }
 function litChoices() { var r = []; each(within(el("filters"), "pill"), function (n) { if (has(n, "lit")) r.push(words(n)); }); return r.join(","); }
-function pressOn(node) { mouse(node, "mousedown", 1); } // the sidebar may never pass on more than this
+function pressOn(node) { mouse(node, "mousedown", 1); }
 function choose(o) { for (var k in o) fake.choices[k] = o[k]; fake.version++; }
 function label(kind) { return pick(el("labels").getElementsByTagName("*"), function (n) { return n.getAttribute("data-label") === kind; })[0]; }
 function ends() { return el("list").offsetTop + el("list").offsetHeight; }
@@ -633,7 +622,7 @@ if (MODE === "look") {
     var old = pick(document.images, function (i) { return /images\//.test(i.src); });
     check("look: every picture follows", old.length ? old[0].src : "", "");
     check("look: also behind the search box", /#search/.test(el("sleft").currentStyle.backgroundImage), true);
-    check("look: and the background", el("bg").getAttribute("src"), "look/made-up.png");
+    check("look: and the background", under(), "look/made-up.png");
     check("look: the same font moves nothing", el("list").offsetTop, usualTop);
     fake.paused = true; fake.version++;
   });
@@ -651,14 +640,14 @@ if (MODE === "look") {
 }
 if (MODE === "fade") {
   var kept;
-  function back() { return String(el("bg").src).replace(/^.*\/(images|look)\//, "$1/"); }
+  function back() { return fake.pictured; }
   for (var fi = 0; fi < 30; fi++) fake.add("text", {});
-  step(function () { check("fade: solid at first", hidden() + " " + back() + " " + fake.shots.length, "0000 images/panel.png 0"); fake.fade = 50; });
+  step(function () { check("fade: solid at first", hidden() + " " + under() + " " + fake.shots.length, "false images/panel.png 0"); fake.fade = 50; });
   step(function () {
-    check("fade: see-through shows the picture and hides the page", hidden() + " " + /^look\/see-\d+\.png$/.test(back()), "1111 true");
-    check("fade: the content was drawn on black and on white, in full strength", fake.shots.slice(0, 2).join(", ").toLowerCase(), "frame #000000 plain, frame #ffffff plain");
+    check("fade: see-through shows the picture and hides the page", hidden() + " " + (back() > 0), "true true");
+    check("fade: the content was drawn on black and on white, one after the other", fake.shots.slice(0, 2).join(", ").toLowerCase(), "frame #000000, frame #ffffff");
     check("fade: and the page has its own background again", el("frame").style.backgroundColor, "");
-    check("fade: the page's window takes the mouse, once there's nothing on it", fake.caught, "true 1111");
+    check("fade: hidden each time a picture is ready, and only then", count("cover") === fake.shots.length / 2 && calls.join("|").indexOf("cover false") < 0, true);
     var l = el("list"); check("fade: it says where the scroll bar is", fake.asked.replace(/^\w+ /, ""), [l.clientWidth, l.offsetTop, l.offsetWidth - l.clientWidth, l.offsetHeight].join(" "));
     check("fade: there is one", l.offsetWidth - l.clientWidth > 5, true);
     fake.same = true;
@@ -667,20 +656,20 @@ if (MODE === "fade") {
   step(function () { kept = fake.shots.length; });
   step(function () { }); step(function () { });
   step(function () { check("fade: nothing is drawn again while nothing changes", fake.shots.length, kept); fake.same = false; kept = back(); fake.arrive("text", { title: "a new one" }); });
-  step(function () { check("fade: a new clip makes a new picture", (back() !== kept) + " " + hidden(), "true 1111"); kept = back(); el("list").scrollTop = 200; });
+  step(function () { check("fade: a new clip makes a new picture", (back() !== kept) + " " + hidden(), "true true"); kept = back(); el("list").scrollTop = 200; });
   step(function () { check("fade: so does scrolling", back() !== kept, true); kept = back(); fake.fade = 0; fake.over = 1; });
-  step(function () { check("fade: the mouse comes over it", hidden() + " " + back(), "0000 images/panel.png"); check("fade: and the page's window is put back before anything shows on it", fake.caught, "false 1111"); mouse(rows()[2], "mouseover"); });
+  step(function () { check("fade: the mouse comes over it", hidden(), false); mouse(rows()[2], "mouseover"); });
   step(function () { check("fade: a clip lights up", within(el("list"), "hover").length, 1); fake.fade = 50; fake.over = 0; });
-  step(function () { check("fade: the mouse leaves, and nothing stays lit", within(el("list"), "hover").length + " " + hidden() + " " + (back() !== kept), "0 1111 true"); click(el("funnel")); });
-  step(function () { check("fade: solid with the filter box open", fake.busy + " " + hidden(), "true 0000"); click(el("funnel")); });
-  step(function () { check("fade: and see-through once it closes", fake.busy + " " + hidden(), "false 1111"); fake.front = true; el("q").focus(); });
-  step(function () { check("fade: solid while the search box is typed in", fake.busy + " " + hidden(), "true 0000"); fake.front = false; });
-  step(function () { check("fade: and not after", hidden(), "1111"); fake.over = 1; mouse(rows()[2], "mouseover"); });
-  step(function () { check("fade: with the box unticked, clips still light up", within(el("list"), "hover").length + " " + hidden(), "1 1111"); fake.over = 0;
+  step(function () { check("fade: the mouse leaves, and nothing stays lit", within(el("list"), "hover").length + " " + hidden() + " " + (back() !== kept), "0 true true"); click(el("funnel")); });
+  step(function () { check("fade: solid with the filter box open", fake.busy + " " + hidden(), "true false"); click(el("funnel")); });
+  step(function () { check("fade: and see-through once it closes", fake.busy + " " + hidden(), "false true"); fake.front = true; el("q").focus(); });
+  step(function () { check("fade: solid while the search box is typed in", fake.busy + " " + hidden(), "true false"); fake.front = false; });
+  step(function () { check("fade: and not after", hidden(), true); fake.over = 1; mouse(rows()[2], "mouseover"); });
+  step(function () { check("fade: with the box unticked, clips still light up", within(el("list"), "hover").length + " " + hidden(), "1 true"); fake.over = 0;
     kept = back(); fake.size = { width: 280, height: 1000, done: true, background: "look/panel-new.png" }; fake.looks++; });
-  step(function () { check("fade: a new background color makes a new picture", /^look\/see-/.test(back()) + " " + (back() !== kept), "true true"); fake.fade = 0; });
-  step(function () { check("fade: and shows when it's solid again", hidden() + " " + back(), "0000 look/panel-new.png"); kept = fake.shots.length; fake.cantDraw = true; fake.fade = 50; });
-  step(function () { check("fade: if it can't be drawn, it stays solid", hidden() + " " + back() + " " + el("frame").style.backgroundColor, "0000 look/panel-new.png "); check("fade: and doesn't keep trying", fake.shots.length - kept, 1); });
+  step(function () { check("fade: a new background color makes a new picture", hidden() + " " + (back() !== kept) + " " + under(), "true true look/panel-new.png"); fake.fade = 0; });
+  step(function () { check("fade: and shows when it's solid again", hidden() + " " + under(), "false look/panel-new.png"); kept = fake.shots.length; fake.cantDraw = true; fake.fade = 50; });
+  step(function () { check("fade: if it can't be drawn, it stays solid", hidden() + " " + under() + " " + el("frame").style.backgroundColor, "false look/panel-new.png "); check("fade: and doesn't keep trying", fake.shots.length - kept, 1); });
 }
 
 if (MODE === "size") {
@@ -702,7 +691,7 @@ if (MODE === "size") {
     var name = w + " by " + h + ": ";
     step(function () { resize(w, h); });
     step(function () {
-      check(name + "the panel", document.body.style.width + " " + document.body.style.height + " " + el("bg").style.width + " " + el("bg").style.height + " " + el("bg").getAttribute("src"), w + "px " + h + "px " + w + "px " + h + "px look/panel-" + w + "x" + h + ".png");
+      check(name + "the panel", document.body.style.width + " " + document.body.style.height + " " + el("bg").style.width + " " + el("bg").style.height + " " + under(), w + "px " + h + "px " + w + "px " + h + "px look/panel-" + w + "x" + h + ".png");
       check(name + "nothing sticks out", sticksOut(el("frame"), every(el("frame"))), "");
       var q = el("q"), s = el("search"), x = el("clear").style.display; el("clear").style.display = "block";
       check(name + "the search box in order", (box(el("clear")).right <= box(q).right + 1 && box(el("clear")).left > box(q).left) + " " + apart(el("clear"), el("funnel")) + " " + (box(el("funnel")).right < box(s).right) + " " + apart(s, el("pause")) + " " + (q.offsetWidth >= 100), "true true true true true"); el("clear").style.display = x;
@@ -755,7 +744,7 @@ if (MODE === "size") {
     check("follows while it's dragged", document.body.style.width, "400px"); 
     check("what was pressed looks the same meanwhile", faint(), "edge edge images/grip.png");
     check("but keeps off the edges", (400 - box(el("right")).right) + " " + (1000 - box(el("bottom")).bottom >= 2) + " " + (400 - box(el("corner")).right >= 2), "2 true true");
-    check("the background is stretched", el("bg").style.width + " " + el("bg").getAttribute("src"), "400px look/panel-280x1000.png");
+    check("the background is stretched", el("bg").style.width + " " + under(), "400px look/panel-280x1000.png");
     calls = []; return;
   });
   step(function () {
@@ -763,48 +752,44 @@ if (MODE === "size") {
     fake.size = { width: 410, height: 1000, done: true, background: "look/panel-410x1000.png" };
   });
   step(function () {
-    check("the new picture when it's let go", document.body.style.width + " " + el("bg").getAttribute("src"), "410px look/panel-410x1000.png"); calls = [];
+    check("the new picture when it's let go", document.body.style.width + " " + under(), "410px look/panel-410x1000.png"); calls = [];
   });
   step(function () {
     check("and it stops asking", count("size"), 0); check("the strips are at the edges again", faint() + " " + (410 - box(el("right")).right) + " " + (1000 - box(el("bottom")).bottom), "edge edge images/grip.png 0 0");
     var o = document.body.getBoundingClientRect(), hits = []; each([["right", 407, 300], ["bottom", 200, 994], ["corner", 396, 986]], function (p) { var n = document.elementFromPoint(o.left + p[1], o.top + p[2]); hits.push(n === el(p[0])); }); check("the strips get the mouse", hits.join(" "), "true true true");
-    // Whether the sidebar leaves a press (201) or a second press (203) to the page. Read from sidebar.exe's own code: it looks
-    // only at these tags and properties, so attachEvent and cancelBubble make no difference. If not, it moves the gadget.
-    function kept(x, y, message) {
-      var node = document.elementFromPoint(x, y);
-      if (!node) return false;
-      if (/^(TEXTAREA|INPUT|A|SELECT|IFRAME)$/.test(node.tagName)) return true;
-      var part = node.componentFromPoint(x, y);
-      if (part && part !== "outside") return true;
-      for (; node && node.tagName !== "HTML"; node = node.parentElement) {
-        if (node.tagName === "A") return true;
-        if (message === 201 && (node.onmousedown !== null || node.onclick !== null)) return true;
-        if (message === 203 && node.ondblclick !== null) return true;
-      }
-      return false;
-    }
-    function keptOn(message) {
-      var r = [], b, ids = ["right", "bottom", "corner"];
-      for (var n = 0; n < 3; n++) { b = box(el(ids[n])); r.push(kept((b.left + b.right) >> 1, (b.top + b.bottom) >> 1, message)); }
-      return r.join(" ");
-    }
-    check("the sidebar leaves a press on the strips to the page", keptOn(201), "true true true");
-    check("and a double-click", keptOn(203), "true true true");
-    b = box(el("bar"));
-    check("the panel can still be dragged by its bar", kept(b.left + 2, b.top + 2, 201), false);
-    b = box(el("list"));
-    check("and by the empty part of the list", kept(b.left + 60, b.bottom - 40, 201), false);
     mouse(el("bottom"), "mousedown", 1); check("the bottom edge", last("resize"), "resize bottom"); mouse(el("corner"), "mousedown", 1); check("the corner", last("resize"), "resize corner");
     var e = document.createEventObject(); e.button = 2; el("corner").fireEvent("onmousedown", e); check("only the left button", count("resize"), 2);
-    var up = 0; document.body.attachEvent("onmousedown", function () { up++; }); mouse(el("corner"), "mousedown", 1); check("a press on the corner stops there", up, 0);
+    var up = 0; document.body.attachEvent("onmousedown", function () { up++; }); mouse(el("corner"), "mousedown", 1); check("a press on the corner stops there", up, 0); check("and moves nothing", count("move"), 0);
   });
+  // Moving and the lock.
+  function grabs() { var r = []; each(["right", "bottom", "corner"], function (id) { r.push(shown(id) ? 1 : 0); }); return r.join(""); }
+  step(function () {
+    calls = [];
+    var l = el("list"), a = box(l); mouse(l, "mousedown", 1, a.left + 60, a.top + 60); check("a press on an empty part of the list moves the panel", count("move"), 1);
+    mouse(el("bar"), "mousedown", 1, 3, 3); check("and on the bar", count("move"), 2);
+    mouse(el("bar"), "mousedown", 2, 3, 3); check("only the left button", count("move"), 2);
+    each([within(rows()[0], "t")[0], within(rows()[0], "open")[0], el("q"), el("hint"), el("funnel"), el("pause"), tab("media"), tab("text")], function (n) { mouse(n, "mousedown", 1, 60, 60); });
+    check("not on a clip, its icon, the search box, a button or a tab", count("move"), 2);
+    if (!shown("filters")) pressOn(el("funnel"));
+    mouse(el("filters"), "mousedown", 1, 60, 80); check("nor on the filter box", count("move"), 2); pressOn(el("funnel"));
+    check("there is a scroll bar", l.offsetWidth - l.clientWidth > 5, true); mouse(l, "mousedown", 1, a.right - 8, a.top + 200); check("nor on that", count("move"), 2);
+    check("unlocked, the edges can be dragged", grabs(), "111"); fake.locked = true; calls = [];
+  });
+  step(function () {
+    check("locked, there's nothing to resize by", grabs(), "000"); var o = document.body.getBoundingClientRect(), n = document.elementFromPoint(o.left + 396, o.top + 986);
+    check("and the pointer stays an arrow", n.currentStyle.cursor === "auto" || n.currentStyle.cursor === "default", true);
+    mouse(el("corner"), "mousedown", 1); check("the corner does nothing", count("resize"), 0);
+    click(tab("media")); check("tabs still work", onTab(), "Media"); click(tab("text")); mouse(rows()[0], "mousedown", 1); check("and clips", count("press"), 1);
+    el("list").scrollTop = 100; check("and scrolling", el("list").scrollTop, 100); el("list").scrollTop = 0; fake.locked = false;
+  });
+  step(function () { check("unlocked again", grabs(), "111"); });
   // Pictures keep their shape and use the room there is.
   step(function () { fake.add("media", { title: "Wide", look: "Image", thumb: true }); helper.Thumb = function () { return BIG; }; click(tab("media")); });
   function shape() { var i = within(el("list"), "thumb")[0]; return i.width + "x" + i.height; }
   step(function () { check("a picture in a wide panel", shape(), "192x96"); resize(220, 1000); });
   step(function () { check("in a narrow one", shape(), "160x80"); resize(700, 1000); });
   step(function () { check("and wide again", shape(), "192x96"); fake.lists.pinned = [{ heading: "PowerShell", clips: 2, folded: false }]; click(tab("pinned")); });
-  step(function () { check("a group's name gets the room", within(el("list"), "name")[0].offsetWidth, 620); check("the gadget has a wrench", System.Gadget.settingsUI, "settings.html"); check("and the settings window can find the helper", window.clipboardPanel.helper === helper && window.clipboardPanel.parse("[7]")[0] === 7, true); });
+  step(function () { check("a group's name gets the room", within(el("list"), "name")[0].offsetWidth, 620); });
 }
 function press(what) {
   var parts = what.split(" "), row = rows()[+parts[1]];

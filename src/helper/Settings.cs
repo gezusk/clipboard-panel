@@ -1,4 +1,4 @@
-// What the user has chosen in the settings window. Every value is checked here, whether it comes from the window or the file,
+// What was chosen in the settings window. Every value is checked here, whether it comes from the window or the file,
 // so the rest of the helper never sees one that's out of range.
 using System;
 using System.Collections.Generic;

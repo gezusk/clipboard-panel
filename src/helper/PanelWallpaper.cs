@@ -1,4 +1,4 @@
-// Choosing a wallpaper in the settings window. Windows' own file picker is opened the same way as the menus: once the sidebar
+// Choosing a wallpaper in the settings window. Windows' own file picker is opened the same way as the menus: once the page
 // has finished with the click. The settings page then looks for the answer.
 using System;
 using System.Collections.Generic;
@@ -20,7 +20,7 @@ namespace ClipboardPanel
         private bool pickTaken;        // whether that gave a picture that can be used
         private string pickMessage = "";
 
-        // A small picture of each wallpaper, by name. "own" is there only when the user has one.
+        // A small picture of each wallpaper, by name. "own" is there only when there is one.
         public string Wallpapers() { return Try(delegate { return Json(walls.Tiles()); }); }
 
         public string PickWallpaper()

@@ -1,8 +1,8 @@
-# Runs a finished gadget file at full size: 2,000 made-up clips, the real page and the real helper, in a temporary folder.
+# Runs the finished program at full size: 2,000 made-up clips, the real page and the real helper, in a temporary folder.
 # build.ps1 doesn't run it. Nothing shows on the screen, and the real clipboard and saved clips are never touched.
 # -Long: instead of the timings, about a day of use squeezed into a minute, to see whether memory or anything else piles up.
-# Run in Windows PowerShell 5.1:  powershell -Sta -File FullSizeTest.ps1 [-Long] [-Gadget <file>]
-param([string]$Gadget = (Join-Path $PSScriptRoot '..\dist\ClipboardPanel.gadget'), [switch]$Long)
+# Run in Windows PowerShell 5.1:  powershell -Sta -File FullSizeTest.ps1 [-Long] [-Program <file>]
+param([string]$Program = (Join-Path $PSScriptRoot '..\dist\ClipboardPanel.exe'), [switch]$Long)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'PageHost.ps1')
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ClipboardPanelFull-' + [guid]::NewGuid().ToString('N'))
@@ -27,12 +27,8 @@ function Do-It([string]$What) { [void]$web.Document.InvokeScript('press', @($Wha
 function CopyIn($Data) { $script:incoming = $Data; $panel.Recorder.Changed() }
 function Words([string]$Text) { , (Data @{ UnicodeText = $Text }) }
 try {
-    # Unpack it as the sidebar would. A signed gadget is a cab, and one that isn't is a zip.
-    [void](New-Item -ItemType Directory "$tmp\g"); $Gadget = (Resolve-Path $Gadget).Path
-    if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($Gadget), 0, 4) -eq 'MSCF') { [void](& "$env:WINDIR\System32\expand.exe" $Gadget '-F:*' "$tmp\g") }
-    else { Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($Gadget, "$tmp\g") }
-    "Version $(([xml][IO.File]::ReadAllText("$tmp\g\gadget.xml")).gadget.version)"
-    [void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$tmp\g\ClipboardPanel.dll"))
+    $has = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Resolve-Path $Program).Path)); "Version $($has.GetName().Version)"
+    [ClipboardPanel.PageFiles]::Unpack("$tmp\g")
     . (Join-Path $PSScriptRoot 'MadeUp.ps1')
 
     # 1,800 texts and 200 pictures, from the last 25 days. Every 50th is pinned.
@@ -55,10 +51,11 @@ try {
     $best = [int]::MaxValue; if (-not $Long) { foreach ($i in 1..3) { $p = NewPanel; $t = [Diagnostics.Stopwatch]::StartNew(); [void]$p.Start($folder); $best = [Math]::Min($best, $t.Elapsed.TotalMilliseconds); $p.Stop() } }
 
     Copy-Item (Join-Path $PSScriptRoot 'page-test.js') "$tmp\g"
+    $js = [IO.File]::ReadAllText("$tmp\g\main.js"); [IO.File]::WriteAllText("$tmp\g\main.js", $js.Replace('window.external', 'window.theHelper()'))
     $html = [IO.File]::ReadAllText("$tmp\g\main.html"); $tag = '<script type="text/javascript" src="main.js"></script>'
-    [IO.File]::WriteAllText("$tmp\g\full.html", $html.Replace($tag, "<script>var MODE = 'real', REAL_FOLDER = $("$tmp\saved" | ConvertTo-Json);</script><script type=""text/javascript"" src=""page-test.js""></script>$tag"))
+    [IO.File]::WriteAllText("$tmp\g\full.html", $html.Replace($tag, "<script>var MODE = 'real';</script><script type=""text/javascript"" src=""page-test.js""></script>$tag"))
     [Dropper]::StayBack()
-    $panel = NewPanel; $script:answer = 1; $panel.GadgetFolder = "$tmp\g"; $script:over = $true; $panel.MouseOver = { $script:over }
+    $panel = NewPanel; $panel.DataFolder = $folder; $panel.ShowPicture = { param($pixels, $size) $script:pictures++; $true }; $script:answer = 1; $panel.PageFolder = "$tmp\g"; $script:over = $true; $panel.MouseOver = { $script:over }
     $panel.Preview.PanelAt = { param($q) New-Object Drawing.Rectangle -20000, -20000, 280, 1000 }; $panel.Preview.ScreenAt = { param($q) New-Object Drawing.Rectangle -20000, -20000, 1920, 1040 }
     $web = New-Object Windows.Forms.WebBrowser; $web.ScriptErrorsSuppressed = $true; $web.ScrollBarsEnabled = $false; $web.Width = 280; $web.Height = 1000; $web.ObjectForScripting = $panel
     $form = New-Object Windows.Forms.Form; $form.Controls.Add($web); [void]$web.Handle   # never shown
@@ -67,8 +64,8 @@ try {
 
     if (-not $Long) {
         '== 2,000 clips: opening, scrolling and searching'
-        # Once, when the sidebar starts. With 20 clips it's about 300 ms, for loading the page and the helper.
-        Under 'the page opens and shows its clips' $ms 3000; "      holding up the sidebar for $([int]$hold) ms"
+        # Once, when the program starts.
+        Under 'the page opens and shows its clips' $ms 3000; "      holding up the window for $([int]$hold) ms"
         Under 'starting the helper, the best of three' $best 300
         $ms = Watch { -not (View $panel).reading } 30; Under 'every clip can be searched' ($ms / 1000) 15 's'; Under 'and reading them holds up the page for' $hold 100
         $script:inFront = [Dropper]::Outermost($web.Handle)
@@ -125,13 +122,13 @@ try {
         Under 'memory grows by' ($last.MB - $first.MB) 20 'MB'
         foreach ($what in 'Gdi', 'User', 'Handles', 'Threads') { Under "$what grows by" ($last.$what - $first.$what) $(if ($what -eq 'Handles') { 60 } else { 15 }) 'more' }
         [void]$panel.CancelSettings(); $script:over = $true; Rest 0.3; $panel.ClockShift = $panel.ClockShift + [TimeSpan]::FromSeconds(5); Rest 0.5
-        Check 'no see-through pictures are left' (@(Get-ChildItem "$tmp\g\look\see-*" -ErrorAction SilentlyContinue).Count) 0
+        Check 'see-through pictures were shown, and none was written' "$($script:pictures -gt 5) $(@(Get-ChildItem $tmp -Recurse -Filter 'see-*').Count)" 'True 0'
     }
     [void]$web.Document.InvokeScript('closePage'); Check 'closing lets go of the saved clips' (Test-Path "$folder\panel.lock") $false
     if ($Long) {
         $web.Dispose(); $form.Dispose(); $web = $null
-        foreach ($i in 1..5) { $p = NewPanel; $p.GadgetFolder = "$tmp\g"; [void]$p.Start($folder); $p.Stop() }; $first = Now-Used
-        $bad = 0; foreach ($i in 1..50) { $p = NewPanel; $p.GadgetFolder = "$tmp\g"; if ($p.Start($folder) -ne '{}') { $bad++ }; [void]$p.View('text', 0, 60); $p.Stop() }; $last = Now-Used
+        foreach ($i in 1..5) { $p = NewPanel; $p.PageFolder = "$tmp\g"; [void]$p.Start($folder); $p.Stop() }; $first = Now-Used
+        $bad = 0; foreach ($i in 1..50) { $p = NewPanel; $p.PageFolder = "$tmp\g"; if ($p.Start($folder) -ne '{}') { $bad++ }; [void]$p.View('text', 0, 60); $p.Stop() }; $last = Now-Used
         "      50 starts and stops: from $(Say-Used $first) to $(Say-Used $last)"
         Check 'every one of 50 starts works' $bad 0; Under 'and memory grows by' ($last.MB - $first.MB) 20 'MB'; Under 'handles grow by' ($last.Handles - $first.Handles) 60 'more'; Under 'threads grow by' ($last.Threads - $first.Threads) 10 'more'
     }

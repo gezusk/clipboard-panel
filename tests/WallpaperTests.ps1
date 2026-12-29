@@ -73,7 +73,7 @@ Made-Picture "$from\flat.png" 280 100; [void]$w.Take("$from\flat.png"); Check 'F
 $gadget = NewFolder; [void](New-Item -ItemType Directory $gadget); $painter = New-Object ClipboardPanel.Painter $gadget, $w
 function Back($Values, $W = 280, $H = 1000) { $r = $painter.Background((Wall-Style $Values), (Size $W $H)); if ($r -eq 'images/panel.png') { return $null }; $b = New-Object Drawing.Bitmap (New-Object IO.MemoryStream (, [IO.File]::ReadAllBytes("$gadget\$r"))); $b }
 [void]$w.Take("$from\pale.png")
-$b = Back @{ wallpaper = 'own'; dim = 0 }; Check 'Dim 0% is the picture' "$(At-Pixel $b 140 500) $($b.GetPixel(0, 0).A -lt 60) $($b.GetPixel(140, 500).A)" '#f0e6d2 True 255'
+$b = Back @{ wallpaper = 'own'; dim = 0 }; Check 'Dim 0% is the picture' "$(At-Pixel $b 140 500) $($b.GetPixel(0, 0).A) $($b.GetPixel(140, 500).A)" '#f0e6d2 255 255'
 $b = Back @{ wallpaper = 'own'; dim = 100 }; Check 'Dim 100% is the background color' ($null -eq $b) $true
 $b = Back @{ wallpaper = 'own'; dim = 50; background = '#000000' }; Check 'Dim 50% is halfway' (Near (At-Pixel $b 140 500) '#787369' 1) $true
 [void](Back @{}); $one = $painter.Background((Wall-Style @{ wallpaper = 'own'; dim = 50 }), (Size 280 1000)); [void]$w.Take("$from\a.png"); $two = $painter.Background((Wall-Style @{ wallpaper = 'own'; dim = 50 }), (Size 280 1000)); $three = $painter.Background((Wall-Style @{ wallpaper = 'own'; dim = 50; fit = 'tile' }), (Size 280 1000)); $four = $painter.Background((Wall-Style @{ wallpaper = 'dusk'; dim = 50 }), (Size 280 1000)); $five = $painter.Background((Wall-Style @{ wallpaper = 'dusk'; dim = 55 }), (Size 280 1000))
@@ -83,7 +83,7 @@ Check 'and old ones are cleared away' (@(Get-ChildItem "$gadget\look").Count -le
 $script:d = 5; $ms = Fastest { $script:d += 5; $painter.Background((Wall-Style @{ wallpaper = 'dusk'; dim = $script:d }), (Size 280 1000)) }; Check "Dim can follow its slider ($ms ms)" ($ms -lt 100) $true
 
 '== Wallpaper on the panel'
-function WallPanel { $x = NewPanel; $x.GadgetFolder = $gadget; $x.PickFile = [Func[string]] { $script:chosenFile }; $x }
+function WallPanel { $x = NewPanel; $x.PageFolder = $gadget; $x.PickFile = [Func[string]] { $script:chosenFile }; $x }
 
 function Pick($P, [string]$File) { $script:chosenFile = $File; $n = ($P.PickedWallpaper() | ConvertFrom-Json).number; [void]$P.PickWallpaper(); Pump { ($P.PickedWallpaper() | ConvertFrom-Json).number -ne $n }; $P.PickedWallpaper() | ConvertFrom-Json }
 function Text-Of($P) { $a = $P.Appearance() | ConvertFrom-Json; "$($a.usual) $($a.colors.'#ffffff')" }

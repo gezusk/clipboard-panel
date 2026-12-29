@@ -1,5 +1,4 @@
-/* The settings window, in Internet Explorer's old page mode. The sidebar draws the frame, OK and Cancel,
-   and never gives this page more than 300 by 400 pixels, whatever it asks for. */
+/* The settings window's page, in Internet Explorer's old page mode. It's 300 by 400 pixels. The window around it has OK and Cancel. */
 body { margin: 0; padding: 0; width: 300px; height: 400px; overflow: hidden; background: #f3f3f3; color: #1b1b1b; font-family: "Segoe UI"; font-size: 13px; cursor: default; }
 h3 { margin: 0 0 7px; font-size: 13px; font-weight: bold; }
 .part { padding: 12px 18px 11px; border-bottom: 1px solid #dedede; }

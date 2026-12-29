@@ -6,7 +6,7 @@
 <script type="text/javascript" src="main.js"></script>
 </head>
 <body>
-<g:background id="bg" src="images/panel.png" style="position:absolute; top:0; left:0; z-index:-1"></g:background>
+<img id="bg" src="images/panel.png" style="position:absolute; top:0; left:0; z-index:-1">
 <div id="frame">
   <div id="bar"><div id="search"><div id="sleft"></div><div id="sright"></div><input id="q" type="text" maxlength="200"><div id="hint">Search clips...</div><img id="clear" src="images/clear.png" width="20" height="20" title="Clear the search" style="z-index:1"><img id="funnel" src="images/funnel.png" width="20" height="20" title="Filters"></div><img id="pause" src="images/pause.png" width="30" height="30"></div>
   <div id="labels"></div>
@@ -15,7 +15,7 @@
   <div id="notice"></div>
   <div id="problem"></div>
   <div id="list"></div>
-  <div id="filters"></div>
+  <div id="filters" data-solid="yes"></div>
 </div>
 <div id="right" data-edge="right"></div>
 <div id="bottom" data-edge="bottom"></div>

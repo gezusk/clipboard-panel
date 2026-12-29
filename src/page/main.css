@@ -56,7 +56,7 @@ body { margin: 0; padding: 0; overflow: hidden; width: 280px; height: 1000px; fo
 #paused, #notice, #problem { display: none; width: 278px; padding: 7px 11px; }
 #paused { background: #f2b63c; color: #1a1300; font-weight: bold; }
 #notice { background: #33414e; }
-#problem { padding: 16px 14px; background: #1d252d; }
+#problem { padding: 12px 11px; background: #f2b63c; color: #1a1300; font-weight: bold; }
 
 /* What's dragged to resize. The edges have a nearly invisible picture, or presses would fall through them. */
 #right, #bottom { position: absolute; z-index: 3; overflow: hidden; background: url(images/edge.png); }

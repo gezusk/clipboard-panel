@@ -43,7 +43,7 @@ namespace ClipboardPanel
         }
 
         // The panel's pictures in its colors, by name. The page says how tall the search box and the small round buttons are.
-        // None means the ones that came with the gadget.
+        // None means the ones that came with the panel.
         public string Pictures(int box, int pill)
         {
             return Try(delegate { return Json(Drawing.Pictures(ColorsOf(Shown), Math.Max(20, Math.Min(90, box)), Math.Max(16, Math.Min(90, pill)))); });
@@ -70,7 +70,7 @@ namespace ClipboardPanel
             catch (Exception) { return "0 0 0"; }
         }
 
-        private Painter Drawing { get { return painter ?? (painter = new Painter(GadgetFolder, walls)); } }
+        private Painter Drawing { get { return painter ?? (painter = new Painter(PageFolder, walls)); } }
 
         // A wallpaper's average color depends on how much of it the panel shows, so also on the size.
         private Palette ColorsOf(Style s) { return new Palette(s, walls.Average(s, SizeNow())); }

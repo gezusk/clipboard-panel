@@ -1,4 +1,4 @@
-// Works out every color on the panel from the few the user picks. Each part is known by the color it has in the starting look,
+// Works out every color on the panel from the few that are picked. Each part is known by the color it has in the starting look,
 // which is also how main.css names it. The other looks keep the same steps from the background: up toward the text's color
 // for things that stand out, and down for the boxes.
 using System;
@@ -54,7 +54,7 @@ namespace ClipboardPanel
             foreach (string name in new[] { "#f0c869", "#8fd6a8" }) All[name] = Readable(From(name), Lesser, All["#2c3742"]);
         }
 
-        // Automatic text, whatever the user picked instead.
+        // Automatic text, whatever was picked instead.
         public Color Automatic { get { return plain; } }
         public bool IsHard { get { return Contrast(Ink, back) < Main; } }
 

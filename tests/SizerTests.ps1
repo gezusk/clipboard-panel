@@ -10,7 +10,7 @@ Check 'the largest' (Sized 'corner' 5000 5000) '700x1392'
 Check 'a small screen' (Sized 'corner' 5000 5000 (New-Object Drawing.Rectangle 0, 0, 640, 480)) '640x480'
 Check 'an edge it does not know' (Throws { New-Object ClipboardPanel.Sizer (New-Object Drawing.Size 280, 1000), (At 0 0), 'top' }) 'ArgumentException'
 
-function SizePanel { $x = NewPanel; $x.RoomFor = { $script:room }; $x.GadgetFolder = $script:gadget; $x }
+function SizePanel { $x = NewPanel; $x.RoomFor = { $script:room }; $x.PageFolder = $script:gadget; $x }
 function Size-Of($P) { $r = $P.PanelSize() | ConvertFrom-Json; "$($r.width)x$($r.height) $($r.done)" }
 function Saved { $j = [IO.File]::ReadAllText("$f\settings.json") | ConvertFrom-Json; "$($j.width)x$($j.height)" }
 $script:room = $screen; $script:gadget = NewFolder; [void](New-Item -ItemType Directory $gadget); $f = NewFolder
@@ -23,7 +23,7 @@ $script:at = At 600 400; Check 'and on' (Size-Of $p) '380x900 False'
 $script:down = $false; $script:at = At 900 900; $r = $p.PanelSize() | ConvertFrom-Json; Check 'ends where it was let go' "$($r.width)x$($r.height) $($r.done)" '380x900 True'
 Check 'saved' (Saved) '380x900'
 $png = "$gadget\$($r.background)"; Check 'a new picture of that size, in the gadget' "$($r.background -like 'look/*.png') $(PngSize ([IO.File]::ReadAllBytes($png)))" 'True 380x900'
-$b = New-Object Drawing.Bitmap $png; Check 'rounded, and in the panel''s colors' "$($b.GetPixel(0, 0).A) $($b.GetPixel(379, 899).A) $($b.GetPixel(190, 450).Name)" '0 0 ff1d252d'; $b.Dispose()
+$b = New-Object Drawing.Bitmap $png; Check 'square, because Windows rounds the corners, and in the panel''s colors' "$($b.GetPixel(0, 0).Name) $($b.GetPixel(379, 899).Name) $($b.GetPixel(190, 450).Name)" 'ff0d1014 ff0d1014 ff1d252d'; $b.Dispose()
 $when = (Get-Item "$f\settings.json").LastWriteTimeUtc; Start-Sleep -Milliseconds 30; [void](Size-Of $p); Check 'saved once' ((Get-Item "$f\settings.json").LastWriteTimeUtc -eq $when) $true
 $p.ClockShift = [TimeSpan]::FromMinutes(1)
 $script:down = $true; $script:at = At 100 100; [void]$p.StartResize('right'); $script:down = $false; Check 'a press without a move changes nothing' (Size-Of $p) '380x900 True'

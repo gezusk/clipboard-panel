@@ -1,4 +1,4 @@
-// A normal Windows menu at the mouse. The gadget page's own menus can't be relied on inside the sidebar.
+// A normal Windows menu at the mouse.
 using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -7,15 +7,20 @@ namespace ClipboardPanel
 {
     public static class PopupMenu
     {
-        private const uint Gray = 0x1, Submenu = 0x10, Line = 0x800;
+        private const uint Gray = 0x1, Ticked = 0x8, Submenu = 0x10, Line = 0x800;
         private const uint ReturnChoice = 0x100, NoMessages = 0x80, EitherButton = 0x2;
 
         // Waits for a choice and returns its place in the list, or -1 if the menu was closed without one.
         // A title is shown above the choices and can't be chosen. Neither can a choice marked gray.
         // Choices like "Move to\nWork" that follow each other share a submenu, here "Move to". It's gray when they all are.
-        public static int Pick(string title, string[] items, bool[] gray)
+        public static int Pick(string title, string[] items, bool[] gray) { return Show(Make(title, items, gray)); }
+
+        // The panel's own menu: choices that can have a check mark, and "-" for a line.
+        public static int PickTicked(string[] items, bool[] ticked) { return Show(MakeTicked(items, ticked)); }
+
+        private static int Show(IntPtr menu)
         {
-            IntPtr before = Native.GetForegroundWindow(), menu = Make(title, items, gray);
+            IntPtr before = Native.GetForegroundWindow();
             NativeWindow owner = new NativeWindow();
             try
             {
@@ -57,6 +62,17 @@ namespace ClipboardPanel
                     if (i + 1 == items.Length || !items[i + 1].StartsWith(name, StringComparison.Ordinal)) break;
                 }
                 AppendMenu(menu, Submenu | (all ? Gray : 0), new UIntPtr((ulong)inner.ToInt64()), name.TrimEnd().Replace("&", "&&"));
+            }
+            return menu;
+        }
+
+        public static IntPtr MakeTicked(string[] items, bool[] ticked)
+        {
+            IntPtr menu = CreatePopupMenu();
+            for (int i = 0; i < items.Length; i++)
+            {
+                if (items[i] == "-") AppendMenu(menu, Line, UIntPtr.Zero, null);
+                else AppendMenu(menu, ticked[i] ? Ticked : 0, new UIntPtr((uint)i + 1), items[i].Replace("&", "&&"));
             }
             return menu;
         }

@@ -22,7 +22,7 @@ namespace ClipboardPanel
         private readonly string file;
         private byte[] saved, taken; // the user's picture as on the disk, and one just picked
         private int number;          // goes up with each picture picked
-        private string mark;         // that picture's mark, and the number it's for
+        private string mark;         // the mark of the user's picture, and the number it's for
         private int markedNumber = -1;
         private string openName, sceneKey;
         private Bitmap open, scene;  // the picture and the scene used last

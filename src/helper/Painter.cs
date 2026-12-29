@@ -1,5 +1,5 @@
-// Draws the panel's background at any size, and its small pictures in any colors. The backgrounds go in the gadget's own folder, because the sidebar is known to load
-// backgrounds from there. They hold no clips, and each gets a name of its own so an older one isn't shown in its place.
+// Draws the panel's background at any size, and its small pictures in any colors. The backgrounds go in the
+// page's own folder. They hold no clips, and each gets a name of its own so an older one isn't shown in its place.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -13,30 +13,30 @@ namespace ClipboardPanel
 {
     public class Painter
     {
-        private const string Folder = "look", Usual = "images/panel.png"; // Usual is 280 by 1000 and comes with the gadget
+        private const string Folder = "look", Usual = "images/panel.png"; // Usual is 280 by 1000 and comes with the panel
         private const int Round = 10;
-        private readonly string gadget;
+        private readonly string page;
         private readonly Wallpaper walls;
         private string last;
 
         // An empty folder means pictures can't be drawn, and the usual one is stretched instead.
-        public Painter(string gadgetFolder, Wallpaper wallpaper) { gadget = gadgetFolder; walls = wallpaper; }
+        public Painter(string pageFolder, Wallpaper wallpaper) { page = pageFolder; walls = wallpaper; }
 
         // The picture's address on the page.
         public string Background(Style s, Size size)
         {
             bool bare = s.Dim == 100 || walls.Get(s.Wallpaper) == null; // only the background color
             bool usual = bare && size.Width == Settings.UsualWidth && size.Height == Settings.UsualHeight && s.Background == new Style().Background;
-            if (usual || string.IsNullOrEmpty(gadget)) return Usual;
+            if (usual || string.IsNullOrEmpty(page)) return Usual;
             string name = "panel-" + size.Width + "x" + size.Height + "-" + s.Background.Substring(1) + (bare ? "" : "-" + walls.Mark(s.Wallpaper) + "-" + s.Fit + "-" + s.Dim) + ".png";
             if (name == last) return Folder + "/" + name;
             try
             {
-                string folder = Path.Combine(gadget, Folder), path = Path.Combine(folder, name);
+                string folder = Path.Combine(page, Folder), path = Path.Combine(folder, name);
                 Directory.CreateDirectory(folder);
                 using (MemoryStream m = new MemoryStream())
                 {
-                    using (Bitmap b = Draw(s, size)) b.Save(m, ImageFormat.Png);
+                    using (Bitmap b = Draw(s, size, false)) b.Save(m, ImageFormat.Png);
                     File.WriteAllBytes(path, m.ToArray());
                 }
                 foreach (string old in Directory.GetFiles(folder, "panel-*.png").Where(f => Path.GetFileName(f) != name && Path.GetFileName(f) != last))
@@ -50,22 +50,36 @@ namespace ClipboardPanel
             catch (Exception) { return Usual; }
         }
 
-        // The rounded panel, with nothing on it.
-        public Bitmap Draw(Style s, Size size)
+        // The panel with nothing on it. While it's solid, Windows rounds the window's corners itself, so the page's own background is
+        // square. The see-through picture has to have its rounded corners in it.
+        public Bitmap Draw(Style s, Size size, bool rounded)
         {
-            Color back = walls.Average(s, size);
             Bitmap b = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppArgb);
             using (Graphics g = Graphics.FromImage(b))
-            using (GraphicsPath shape = Rounded(0.5f, 0.5f, size.Width - 1, size.Height - 1, Round))
             using (Bitmap picture = Dimmed(s, size))
             using (Brush fill = picture == null ? (Brush)new SolidBrush(ColorTranslator.FromHtml(s.Background)) : new TextureBrush(picture))
-            using (Pen edge = new Pen(Darker(back, new Palette(s, back).Dark ? 45 : 75)))
+            using (Pen edge = new Pen(Edge(s, size)))
             {
+                if (!rounded)
+                {
+                    g.FillRectangle(fill, 0, 0, size.Width, size.Height);
+                    g.DrawRectangle(edge, 0, 0, size.Width - 1, size.Height - 1);
+                    return b;
+                }
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.FillPath(fill, shape);
-                g.DrawPath(edge, shape);
+                using (GraphicsPath shape = Rounded(0.5f, 0.5f, size.Width - 1, size.Height - 1, Round))
+                {
+                    g.FillPath(fill, shape);
+                    g.DrawPath(edge, shape);
+                }
             }
             return b;
+        }
+
+        public Color Edge(Style s, Size size)
+        {
+            Color back = walls.Average(s, size);
+            return Darker(back, new Palette(s, back).Dark ? 45 : 75);
         }
 
         private Bitmap Dimmed(Style s, Size size)
@@ -81,7 +95,7 @@ namespace ClipboardPanel
         private static Color Darker(Color c, int percent) { return Color.FromArgb(c.R * percent / 100, c.G * percent / 100, c.B * percent / 100); }
 
         // ---- The small pictures
-        // They come with the gadget in the starting colors. Here each is its name, then what it's filled with and what's drawn on
+        // They come with the panel in the starting colors. Here each is its name, then what it's filled with and what's drawn on
         // it, or only what's drawn.
         public static readonly string[] Recolored =
         {
@@ -93,17 +107,17 @@ namespace ClipboardPanel
         private const int Faint = 3; // how solid the parts are that only catch presses
 
         // The pictures as addresses the page can use, by name. The search box and pills are drawn as tall as the font needs.
-        // None at all means the ones that came with the gadget.
+        // None at all means the ones that came with the panel.
         public Dictionary<string, string> Pictures(Palette p, int box, int pill)
         {
             Dictionary<string, string> all = new Dictionary<string, string>();
-            if (p.Usual && box == UsualBox && pill == UsualPill || string.IsNullOrEmpty(gadget)) return all;
+            if (p.Usual && box == UsualBox && pill == UsualPill || string.IsNullOrEmpty(page)) return all;
             try
             {
                 foreach (string one in Recolored)
                 {
                     string[] parts = one.Split(' ');
-                    using (Bitmap from = new Bitmap(Path.Combine(gadget, "images", parts[0] + ".png")))
+                    using (Bitmap from = new Bitmap(Path.Combine(page, "images", parts[0] + ".png")))
                     using (Bitmap b = from.Clone(new Rectangle(Point.Empty, from.Size), PixelFormat.Format32bppArgb))
                     {
                         Color fill = Palette.From(parts[1]), line = Palette.From(parts[parts.Length - 1]);

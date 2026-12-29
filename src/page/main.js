@@ -1,15 +1,12 @@
 // The Clipboard Panel page. It draws what the helper gives it and passes clicks on. The helper decides everything else.
 //
-// The page must stay in Internet Explorer's old page mode. In the newest one, the sidebar's "System" object arrives as
-// plain text and its background isn't drawn. So: no JSON, no addEventListener, no array helpers, and icons are images.
+// The page runs in Internet Explorer's old page mode, which it was made for. So: no JSON, no addEventListener, no array
+// helpers, and icons are images.
 //
 // Copied text is only ever set with innerText, never as HTML, so web code inside a clip can't run.
 (function () {
-  var CLASS_ID = "{A4E0C6D1-53B7-4F0E-8A2B-91D7C35E6F28}";
-  var CLASS_NAME = "ClipboardPanel.Panel";
-  var ASSEMBLY = "ClipboardPanel, Version=@VERSION@, Culture=neutral, PublicKeyToken=null";
   var THUMB_HEIGHT = 96, EDGE = 5, ROUND = 6, FOOT = 14; // FOOT: the strip under the list, which the bottom edge is dragged by
-  var LOOK_MS = 250, WATCH_MS = 50, SIZE_MS = 30, SETTLE_MS = 150, TYPING_MS = 150, RETRY_MS = 10000, PAGE_ROWS = 60;
+  var LOOK_MS = 250, WATCH_MS = 50, SIZE_MS = 30, SETTLE_MS = 150, TYPING_MS = 150, RETRY_MS = 10000, AGAIN_MS = 2000, PAGE_ROWS = 60;
 
   var TABS = [
     { name: "text", title: "Text", empty: "Text and links you copy will appear here." },
@@ -24,7 +21,7 @@
   var seen = -1, current = "text", wanted = PAGE_ROWS, total = 0;
   var drawn = {};      // rows on the page, by clip id
   var hovered = null, paused = false;
-  // Searching. The page looks at the search box many times a second, because the sidebar doesn't pass on every event.
+  // Searching. The page looks at the search box many times a second.
   var watcher = null;
   var typed = "", typedAt = 0; // what's in the box, and since when
   var searched = "";           // what the list was last searched for
@@ -45,16 +42,16 @@
   var sizing = null;      // the timer that follows the mouse while an edge is dragged
   var inset = 0;          // how far the drag strips keep off the edges, while the size is changing
   var resized = false;    // something still has to be drawn again for a new size
+  var locked = false;     // the panel can't be moved or resized
   var room = 0;           // how tall the screen lets the panel be, when last looked at
   // The look
   var looks = 0;          // the helper's number for the look that's shown
   var sheet = null;       // main.css as it came
-  var pics = {};          // the pictures in the chosen colors, by name. The others are the ones that came with the gadget.
+  var pics = {};          // the pictures in the chosen colors, by name. The others are the ones that came with the panel.
   var face = "Segoe UI", px = 13; // the interface font
   var taller = 0, taller12 = 0;   // how much taller its lines are than usual, at the main size and the size for pills
   var tight = false;      // the filter box needs a scroll bar
   // See-through
-  var solid = "images/panel.png"; // the background without any content on it
   var faded = 0;       // how see-through the panel is shown, in percent
   var stale = false;   // something on the page has changed since its picture was made
   var again = [];      // when to look once more, because small pictures arrive a little later
@@ -126,53 +123,24 @@
   }
 
   // ---- The helper
-  // The registration is needed only while the helper is created, so it's removed right after.
-  function createHelper() {
-    var shell = new ActiveXObject("WScript.Shell");
-    var classes = "HKCU\\Software\\Classes\\";
-    var name = classes + CLASS_NAME + "\\";
-    var id = classes + "CLSID\\" + CLASS_ID + "\\";
-    var server = id + "InprocServer32\\";
-    var file = "file:///" + System.Gadget.path.replace(/\\/g, "/") + "/ClipboardPanel.dll";
-    try {
-      shell.RegWrite(name, CLASS_NAME);
-      shell.RegWrite(name + "CLSID\\", CLASS_ID);
-      shell.RegWrite(id, CLASS_NAME);
-      shell.RegWrite(server, "mscoree.dll");
-      shell.RegWrite(server + "ThreadingModel", "Apartment");
-      shell.RegWrite(server + "Class", CLASS_NAME);
-      shell.RegWrite(server + "Assembly", ASSEMBLY);
-      shell.RegWrite(server + "RuntimeVersion", "v4.0.30319");
-      shell.RegWrite(server + "CodeBase", file);
-      return new ActiveXObject(CLASS_NAME);
-    } finally {
-      var keys = [server, id, name + "CLSID\\", name];
-      for (var i = 0; i < keys.length; i++) {
-        try { shell.RegDelete(keys[i]); } catch (e) { }
-      }
-    }
-  }
-
   function start() {
     retry = null;
     var problem = "";
     try {
-      if (!helper) helper = createHelper();
-      var folder = new ActiveXObject("WScript.Shell").ExpandEnvironmentStrings("%LOCALAPPDATA%") + "\\ClipboardPanel";
-      problem = parse(helper.Start(folder)).error || "";
+      helper = window.external;
+      problem = parse(helper.Begin()).error || "";
       if (problem) problem += ".";
     } catch (e) {
       helper = null;
-      problem = "Clipboard Panel couldn't load its helper, so nothing is being kept. Remove the gadget and add it again. (" + e.message + ")";
+      problem = "Clipboard Panel couldn't start, so nothing is being kept. Close it and open it again. (" + e.message + ")";
     }
     bar("problem", problem);
-    if (problem) { retry = setTimeout(start, RETRY_MS); return; }
+    if (problem) { retry = setTimeout(start, AGAIN_MS); return; }
     seen = -1;
     arrivals = null;
     try { helper.Attach(document); shortcuts = helper.Shortcut(); } catch (e) { }
     looks = 0;
     wear();
-    window.clipboardPanel = { helper: helper, parse: parse }; // for the settings window
     follow();
     look();
     timer = setInterval(look, LOOK_MS);
@@ -185,7 +153,6 @@
     if (retry) clearTimeout(retry);
     if (sizing) clearInterval(sizing);
     timer = watcher = retry = sizing = null;
-    window.clipboardPanel = null;
     try { if (helper) helper.Stop(); } catch (e) { }
     helper = null;
   }
@@ -198,7 +165,6 @@
       if (name === "Delete") helper.Delete(a);
       if (name === "Menu") helper.Menu(a);
       if (name === "Pause") helper.Pause(a);
-      if (name === "Drop") helper.Drop(a, b);
       if (name === "Search") helper.Search(a);
       if (name === "Filter") helper.Filter(a, b, c);
       if (name === "Choose") helper.Choose(a, b, c);
@@ -211,6 +177,8 @@
       if (name === "Leave") helper.Leave();
       if (name === "Paste") helper.Paste(a, b);
       if (name === "StartResize") helper.StartResize(a);
+      if (name === "StartMove") helper.StartMove();
+      if (name === "PanelMenu") helper.PanelMenu();
     } catch (e) { }
     look();
   }
@@ -222,28 +190,25 @@
     try {
       bg.style.width = width + "px";
       bg.style.height = height + "px";
-      if (file) solid = file;
-      if (file && !faded) bg.src = file;
+      if (file) bg.src = file;
     } catch (e) { }
     stale = true;
   }
 
   // ---- See-through
-  // The sidebar can only draw smooth text on something solid. So while the panel is see-through, the helper makes one picture
-  // of the page's content on a faded background, and that's what shows. The page is out of sight, but still gets the mouse.
+  // Windows can only draw smooth text on something solid. So while the panel is see-through, the helper makes one picture of the
+  // page's content on a faded background, and that's what shows. The page is out of sight, but still gets the mouse.
   function fade() {
     var s = helper.Fade(filtering || cursor).split(" "), clear = +s[0], time = new Date().getTime();
     if (clear && time < wait) clear = 0;
     if (!clear) { unfade(); return; }
     if (s[1] !== "1") hover(null); // the page may not hear the mouse leave
-    if (faded) helper.CatchMouse(true);
     if (clear === faded && !stale && !(again.length && time >= again[0])) return;
     if (stale) again = [time + 400, time + 2000];
     else while (again.length && time >= again[0]) again.shift();
     stale = false;
     var f = el("frame"), list = el("list"), r = null;
     // All in one go, so none of this is ever on screen.
-    f.style.filter = "";
     try {
       f.style.backgroundColor = "#000000";
       if (helper.Shot(f, false)) {
@@ -253,20 +218,13 @@
     } catch (e) { }
     f.style.backgroundColor = "";
     if (!r || r.error) { wait = time + RETRY_MS; faded = faded || clear; unfade(); return; }
-    if (r.picture) el("bg").src = r.picture;
-    hide(true);
     faded = clear;
-    helper.CatchMouse(true); // only now, with nothing left on the page to show
-  }
-  function hide(on) {
-    for (var i = 0, all = ["frame", "right", "bottom", "corner"]; i < all.length; i++) el(all[i]).style.filter = on ? "alpha(opacity=0)" : "";
+    helper.Cover(true); // only now that its picture is there
   }
   function unfade() {
     if (!faded) return;
     faded = 0;
-    try { helper.CatchMouse(false); } catch (e) { }
-    hide(false);
-    el("bg").src = solid;
+    try { helper.Cover(false); } catch (e) { }
   }
 
   // ---- The look
@@ -363,8 +321,7 @@
     place("clear", box - 46, null, null, null);
     place("funnel", box - 24, null, null, null);
     place("pause", width - 40, null, null, null);
-    // The sidebar marks see-through pixels with magenta, and even a nearly invisible picture over one makes the magenta show.
-    // So these stay off the rounded corners, and off the edges of a stretched background, which aren't quite solid.
+    // Off the rounded corners.
     var corner = inset ? 3 * ROUND : ROUND;
     place("right", width - EDGE - inset, corner, EDGE, height - corner - 17 - inset);
     place("bottom", corner, height - FOOT - inset, width - corner - 17 - inset, FOOT);
@@ -407,7 +364,7 @@
   }
   function onEdge(e) {
     var edge = near(e.srcElement, "data-edge");
-    if (!leftPress(e) || !edge) return;
+    if (!leftPress(e) || !edge || locked) return;
     hover(null);
     ask("StartResize", edge);
     try { fade(); } catch (x) { } // solid before the size changes
@@ -415,8 +372,17 @@
     follow();
   }
 
+  // The strips and the corner are only there while they can be used. Without them the pointer doesn't change either.
+  function lock() {
+    if (helper.Locked() === locked) return;
+    locked = !locked;
+    for (var i = 0, all = ["right", "bottom", "corner"]; i < all.length; i++) el(all[i]).style.display = locked ? "none" : "block";
+    stale = true;
+  }
+
   function look() {
     try {
+      lock();
       if (helper.Room() !== room) { room = helper.Room(); if (!sizing) follow(); }
       var version = helper.Version();
       if (version === seen) return;
@@ -940,16 +906,8 @@
   }
   function on(node, type, action) { node.attachEvent("on" + type, action); }
   function no(e) { e.returnValue = false; }
-  // For what's dragged. The sidebar gets each press before the page does, and moves the gadget with the mouse unless what's
-  // pressed, or something around it, has an onmousedown property (ondblclick for a second press). It doesn't notice
-  // attachEvent, and nothing the page does with the press afterwards stops it.
-  function onDrag(node, action) {
-    node.onmousedown = function () { action(window.event); };
-    node.ondblclick = function () { };
-  }
-
-  // In the sidebar the page is only sure to hear the press. It may never hear the release or the click, so nothing here
-  // waits for them. Presses on anything clickable stop here, so nothing else in the page takes them too.
+  // Everything acts on the press, and the helper watches what the mouse does next. Presses on anything clickable stop here, so
+  // nothing else in the page takes them too.
   function leftPress(e) {
     if (e.button !== 1) return false;
     e.cancelBubble = true;
@@ -968,24 +926,11 @@
     else ask("Press", id, near(e.srcElement, "data-part") || "row"); // the helper decides if it's a click or a drag
   }
 
-  // ---- Dropping things in
-  function onDragOver(e) {
-    no(e); // says the page takes drops
-    try { e.dataTransfer.dropEffect = "copy"; } catch (x) { }
-  }
-
-  function onDrop(e) {
-    var data = e.dataTransfer, files = [], words = "", item, i;
-    no(e);
-    e.cancelBubble = true;
-    try {
-      for (i = 0; (item = System.Shell.itemFromFileDrop(data, i)); i++) if (item.path) files.push(item.path);
-    } catch (x) { }
-    if (!files.length) {
-      try { words = data.getData("Text") || ""; } catch (x) { }
-      try { words = words || data.getData("URL") || ""; } catch (x) { }
-    }
-    ask("Drop", words, files.join("\n"));
+  // Any other press is on an empty part, and the panel is moved by those. A list with a scroll bar gets the presses on it too.
+  function onEmptyPress(e) {
+    if (e.button !== 1 || near(e.srcElement, "data-solid")) return;
+    if (e.srcElement === el("list") && el("list").componentFromPoint(e.clientX, e.clientY)) return;
+    ask("StartMove");
   }
 
   function hover(id) {
@@ -1037,18 +982,22 @@
       var name = near(e.srcElement, "data-tab");
       if (leftPress(e) && name) openTab(name);
     });
-    onDrag(el("right"), onEdge);
-    onDrag(el("bottom"), onEdge);
-    onDrag(el("corner"), onEdge);
-    on(document.body, "dragenter", onDragOver);
-    on(document.body, "dragover", onDragOver);
-    on(document.body, "drop", onDrop);
-    // Only on clips, so the sidebar's own menu still works everywhere else. The helper opens the menu and does
-    // what's chosen, and a Windows menu isn't cut off at the panel's edge.
+    on(el("right"), "mousedown", onEdge);
+    on(el("bottom"), "mousedown", onEdge);
+    on(el("corner"), "mousedown", onEdge);
+    on(document.body, "mousedown", onEmptyPress);
+    // The search box keeps Windows' own menu for typing.
+    on(document.body, "contextmenu", function (e) {
+      if (e.srcElement === q) return;
+      no(e);
+      ask("PanelMenu");
+    });
+    // The helper opens the menu and does what's chosen, and a Windows menu isn't cut off at the panel's edge.
     on(list, "contextmenu", function (e) {
       var id = near(e.srcElement, "data-id"), group = near(e.srcElement, "data-group");
       if (!id && !group) return;
       no(e);
+      e.cancelBubble = true;
       if (group) ask("GroupMenu", group);
       else ask("Menu", id);
     });
@@ -1065,7 +1014,6 @@
   }
 
   window.onload = function () {
-    try { System.Gadget.settingsUI = "settings.html"; } catch (e) { } // gives the gadget its wrench
     drawBackground("images/panel.png");
     wire();
     start();

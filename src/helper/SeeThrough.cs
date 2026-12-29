@@ -1,4 +1,4 @@
-// While the panel is see-through, the sidebar shows one picture: what the page draws, over a faded background. The page
+// While the panel is see-through, its window shows one picture: what the page draws, over a faded background. The page
 // itself is out of sight then, because its text can't have smooth edges on a see-through window.
 using System;
 using System.Drawing;
@@ -47,14 +47,10 @@ namespace ClipboardPanel
 
         // Lays what was drawn over the background, which is made see-through by this many percent. The page's content starts one
         // pixel in from the edge. In the scroll bar, only its own color for "nothing here" fades.
-        //
-        // Nothing in it is fully solid (255). The sidebar shows such pixels in the page's window, and all others in the window
-        // behind it. The page's window can't be seen while CatchMouse has it, so everything has to be in the one behind.
-        private const byte Most = 254;
         public static byte[] Mix(byte[] black, byte[] white, byte[] under, Size size, int clear, Rectangle bar, Color track)
         {
             byte[] mixed = new byte[under.Length], faded = new byte[256];
-            for (int n = 0; n < 256; n++) faded[n] = (byte)Math.Min(Most, Math.Round(n * (100 - clear) / 100.0));
+            for (int n = 0; n < 256; n++) faded[n] = (byte)Math.Round(n * (100 - clear) / 100.0);
             for (int y = 0; y < size.Height; y++)
             {
                 for (int x = 0; x < size.Width; x++)
@@ -81,7 +77,7 @@ namespace ClipboardPanel
                         mixed[i] = black[f];
                         mixed[i + 1] = black[f + 1];
                         mixed[i + 2] = black[f + 2];
-                        mixed[i + 3] = Most;
+                        mixed[i + 3] = 255;
                         continue;
                     }
                     double solid = 1 - differ / 765.0, u = under[i + 3] / 255.0 * (100 - clear) / 100, all = solid + u * (1 - solid);
@@ -90,7 +86,7 @@ namespace ClipboardPanel
                         double own = 1 - (white[f + c] - black[f + c]) / 255.0, color = own > 0.004 ? Math.Min(255, black[f + c] / own) : 0;
                         mixed[i + c] = (byte)Math.Round((color * solid + under[i + c] * u * (1 - solid)) / all);
                     }
-                    mixed[i + 3] = (byte)Math.Min(Most, Math.Round(all * 255));
+                    mixed[i + 3] = (byte)Math.Round(all * 255);
                 }
             }
             return mixed;

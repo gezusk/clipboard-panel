@@ -1,9 +1,7 @@
 // The panel's size. The page says which edge was pressed and then asks for the size many times a second. The helper watches
-// the mouse, because in the sidebar the page may never hear that the button was let go.
+// the mouse, because the page may not hear that the button was let go outside it.
 using System;
 using System.Drawing;
-using System.IO;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -11,9 +9,9 @@ namespace ClipboardPanel
 {
     public partial class Panel
     {
-        // Tests replace these: the usable part of the gadget's screen, and where the gadget is installed.
+        // Tests replace these: the usable part of the panel's screen, and where the page's files are.
         [ComVisible(false)] public Func<Rectangle> RoomFor;
-        [ComVisible(false)] public string GadgetFolder = InstalledIn();
+        [ComVisible(false)] public string PageFolder = "";
 
         private Painter painter;
         private Sizer sizer;              // while an edge is dragged
@@ -38,6 +36,7 @@ namespace ClipboardPanel
         {
             return Try(delegate
             {
+                if (locked) return Done;
                 Point at = Pointer();
                 Rectangle room = ScreenRoom();
                 Preview.Close();
@@ -58,10 +57,10 @@ namespace ClipboardPanel
         {
             return Try(delegate
             {
-                Rectangle room = ScreenRoom();
                 if (sizer != null && LeftDown())
                 {
-                    sizeNow = sizer.At(Pointer(), room);
+                    sizeNow = sizer.At(Pointer(), RoomToGrow());
+                    if (SizeTo != null) SizeTo(sizeNow, false);
                     return Json(Map("width", sizeNow.Width, "height", sizeNow.Height, "done", false));
                 }
                 if (sizer != null)
@@ -74,6 +73,7 @@ namespace ClipboardPanel
                     }
                 }
                 Size size = SizeNow();
+                if (SizeTo != null) SizeTo(size, true);
                 return Json(Map("width", size.Width, "height", size.Height, "done", true, "background", Drawing.Background(Shown, size)));
             });
         }
@@ -86,13 +86,6 @@ namespace ClipboardPanel
             if (!settingsFile.Trusted) return; // saving now would make the starting settings count, and could clear clips
             try { settingsFile.Save(settings); }
             catch (Exception) { Say("The new size couldn't be saved", NoticeSeconds); }
-        }
-
-        // "" when the helper wasn't loaded from a file, as in the tests.
-        private static string InstalledIn()
-        {
-            string file = Assembly.GetExecutingAssembly().Location;
-            return file == "" ? "" : Path.GetDirectoryName(file);
         }
     }
 }

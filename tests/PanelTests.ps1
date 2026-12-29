@@ -18,7 +18,7 @@ Check 'thumbnail address' $p.Thumb($img.id).Substring(0, 22) 'data:image/png;bas
 Check 'no thumbnail address for text' $p.Thumb($v.rows[0].id) ''
 
 $q = NewPanel
-Check 'a second panel says so' ($q.Start($folder) | ConvertFrom-Json).error 'Clipboard Panel is already open'
+Check 'a second panel says so' ($q.Start($folder) | ConvertFrom-Json).error 'Your clips are open in the Clipboard Panel gadget. Close the gadget, and they''ll show here'
 $script:reads = 0; $q.Recorder.Changed(); Pump { $false } 1
 Check 'and records nothing' $script:reads 0
 $q.Stop()

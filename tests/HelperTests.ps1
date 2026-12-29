@@ -3,7 +3,7 @@
 # The parts don't depend on each other, so build.ps1 runs them at the same time.
 # -ShowMenus also opens real menus at the mouse pointer and takes the keyboard for a moment, so ask whoever is at the PC first.
 # Run in Windows PowerShell 5.1:  powershell -Sta -File HelperTests.ps1 -Dll <path to ClipboardPanel.dll>
-param([Parameter(Mandatory)][string]$Dll, [string[]]$Part = @('Rules', 'Store', 'History', 'Recorder', 'Press', 'Opener', 'Drag', 'ClipFont', 'Preview', 'Search', 'Hotkey', 'Paster', 'Ready', 'Filter', 'Group', 'Settings', 'Sizer', 'Look', 'Wallpaper', 'SeeThrough', 'Panel'), [switch]$ShowMenus)
+param([Parameter(Mandatory)][string]$Dll, [string[]]$Part = @('Rules', 'Store', 'History', 'Recorder', 'Press', 'Opener', 'Drag', 'ClipFont', 'Preview', 'Search', 'Hotkey', 'Paster', 'Ready', 'Filter', 'Group', 'Settings', 'Sizer', 'Look', 'Wallpaper', 'SeeThrough', 'Panel', 'Placement', 'Move', 'Setup'), [switch]$ShowMenus)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing

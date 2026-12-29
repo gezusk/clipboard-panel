@@ -1,5 +1,5 @@
 // Decides whether a press of the mouse button is a click or the start of a drag.
-// In the sidebar the page is only sure to hear the press, so the helper watches what the mouse does next.
+// The page tells of the press, and the helper watches what the mouse does next.
 using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -36,7 +36,7 @@ namespace ClipboardPanel
 
         public static bool AnyButtonDown() { return IsDown(LeftButton) || IsDown(RightButton) || IsDown(MiddleButton); }
 
-        // Asks for the button or key itself. The usual way goes by mouse messages, and the sidebar doesn't always pass those on.
+        // Asks for the button or key itself. The usual way goes by mouse messages, which the page's engine may take first.
         internal static bool IsDown(int button) { return (GetAsyncKeyState(button) & 0x8000) != 0; }
 
         [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);

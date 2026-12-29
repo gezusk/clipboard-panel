@@ -1,4 +1,4 @@
-// A stand-in sidebar, panel and helper for the settings window, then the checks. Loaded before settings.js.
+// A stand-in helper for the settings window, then the checks. Loaded before settings.js.
 var calls = [], out = [], done = false, steps = [];
 function each(a, f) { for (var i = 0; i < a.length; i++) f(a[i], i); }
 function text(o) { if (o === null) return "null"; var p = [], k; if (typeof o === "string") return '"' + o.replace(/[\\"]/g, "\\$&") + '"'; if (typeof o !== "object") return String(o); for (k in o) p.push(text(k) + ":" + text(o[k])); return "{" + p.join(",") + "}"; }
@@ -29,7 +29,8 @@ var helper = MODE === "real" ? window.external : {
   HoldShortcut: function (on) { calls.push("hold " + on); return "{}"; },
   CheckShortcut: function (key, ctrl, alt, shift) { calls.push("check " + key + " " + ctrl + " " + alt + " " + shift); return text(fake.check); }
 };
-window.System = { Gadget: { document: { parentWindow: MODE === "broken" ? {} : { clipboardPanel: { helper: helper, parse: read } } } } };
+// A page can't replace window.external, so settings.js is given this one by SettingsPageTests.ps1.
+function theHelper() { if (MODE === "broken") throw new Error("made up"); return helper; }
 
 function el(id) { return document.getElementById(id); }
 function check(name, actual, expected) { out.push((actual === expected ? "PASS  " : "FAIL  ") + "settings: " + name + (actual === expected ? "" : "  (expected '" + expected + "', got '" + actual + "')")); }
@@ -39,7 +40,7 @@ function last(s) { return starting(s).pop(); }
 function shown(id) { return el(id).offsetHeight > 0 && el(id).style.display !== "none"; }
 function words(id) { return shown(id) ? el(id).innerText : ""; }
 function key(code, ctrl, alt, shift) { var e = document.createEventObject(); e.keyCode = code; e.ctrlKey = !!ctrl; e.altKey = !!alt; e.shiftKey = !!shift; return el("keys").fireEvent("onkeydown", e); }
-function close(ok) { var e = { closeAction: ok ? 1 : 2, Action: { commit: 1, cancel: 2 }, cancel: false }; System.Gadget.onSettingsClosing(e); return e.cancel; }
+function close(ok) { return !closing(ok); }
 function testReport() { return done ? out.join("\r\n") : ""; }
 function testProgress() { return out[out.length - 1] || "nothing"; }
 window.onerror = function (m, f, line) { out.push("FAIL  settings: script error: " + m + " at line " + line); done = true; return true; };
@@ -48,7 +49,7 @@ function run() { if (!steps.length) { done = true; return; } var f = steps.shift
 if (MODE !== "real") setTimeout(run, 700);
 
 function high() { return parseInt(document.body.currentStyle.height, 10); }
-function outside() { // what the sidebar would cut off
+function outside() { // what the window would cut off
   var r = [], bottom = Math.min(high(), 400);
   each(document.body.getElementsByTagName("*"), function (n) { if (el("fonts").contains(n) && n !== el("fonts")) return; var b = n.getBoundingClientRect(); if (n.offsetWidth && (b.right > 300 || b.bottom > bottom)) r.push(n.id || n.className || n.tagName); });
   return r.join(",");
@@ -57,7 +58,7 @@ var below;
 function set(id, v) { el(id).focus(); el(id).value = v; }
 function away() { el("on").focus(); }
 if (MODE === "broken") step(function () {
-  check("without a panel, says so", words("problem"), "Settings can't be opened. Close the panel and add it again.");
+  check("without a panel, says so", words("problem"), "Settings can't be opened. Close Clipboard Panel and open it again.");
   check("and shows nothing else", shown("all"), false);
   check("and closing it is fine", (window.onunload(), "ok"), "ok");
 });
@@ -66,7 +67,7 @@ if (MODE === "never") {
     check("Never is shown", el("never").checked + " " + el("after").checked + " " + el("days").disabled + " " + el("days").value, "true false true 30");
     check("the shortcut is off", el("on").checked + " " + el("keys").disabled, "false true");
     check("the message", words("note"), fake.saved.message);
-    check("everything still fits", outside(), ""); check("no taller than the sidebar allows", high() <= 400, true);
+    check("everything still fits", outside(), ""); check("no taller than the window", high() <= 400, true);
     key(75, true); check("no new shortcut while it's off", count("check"), 0);
     el("after").checked = true; el("on").checked = true;
   });
@@ -79,7 +80,7 @@ if (MODE === "normal") {
     check("page mode", document.documentMode, 5);
     check("shows what's saved", [el("after").checked, el("never").checked, el("days").value, el("clips").value, el("images").value, el("on").checked, el("keys").value].join(" "), "true false 30 500 200 true Ctrl + `");
     check("no warnings", words("note") + words("warn"), ""); check("asks nothing yet", count("try"), 0);
-    check("everything fits in the sidebar's 300 by 400", outside(), "");
+    check("everything fits in the window's 300 by 400", outside(), "");
     set("days", "7");
   });
   step(function () { check("a change asks once", count("try") + " " + last("try"), '1 try {"clearDays":7,"mostClips":500,"imageMb":200}'); check("nothing to clear, no line", words("warn") + words("pins"), "Pinned clips are never cleared."); below = el("on").getBoundingClientRect().top; set("clips", "28"); });
@@ -122,8 +123,6 @@ function onList() { var r = []; each(pick("div", "picked"), function (n) { if (e
 function color(n) { return n.currentStyle.backgroundColor.toUpperCase(); }
 function tile(n) { return pick("div", "tile")[n]; }
 function pick(tag, name) { var r = []; each(document.body.getElementsByTagName(tag), function (n) { if ((" " + n.className + " ").indexOf(" " + name + " ") >= 0) r.push(n); }); return r; }
-// The sidebar moves a window with the mouse unless what's pressed, or something around it, has the property.
-function kept(n) { for (; n && n.tagName !== "BODY"; n = n.parentNode) if (n.onmousedown || n.tagName === "INPUT") return true; return false; }
 if (MODE === "colors") {
   step(function () {
     check("opens on Clips", pages(), "clips"); check("four tabs", words("tabs").replace(/\s+/g, " ").replace(/ $/, ""), "ClipsColorsFontBackground");
@@ -134,7 +133,6 @@ if (MODE === "colors") {
     check("what's set", [el("code-background").innerText, el("code-highlight").innerText, el("auto").checked, el("which").innerText, el("code").value].join(" "), "#1D252D #F2B63C true Background color #1D252D");
     check("shown on the swatches", [color(el("now-background")), color(el("now-highlight")), color(el("now-textColor"))].join(" "), "#1D252D #F2B63C #FFFFFF");
     check("nothing on the panel has changed", fake.look ? text(fake.look) : "", text(usual()));
-    each(["square", "hue", "tiles", "tabs", "row-highlight"], function (id) { check("the sidebar leaves a press to the page: " + id, kept(el(id)), true); });
     press(el("row-highlight"));
     check("a press on a row picks what's changed", el("which").innerText + " " + el("code").value, "Highlight color #F2B63C");
     var ring = el("ring"), h = el("hueAt"); check("the marks are where that color is", [Math.abs(ring.offsetLeft + 6 - 0.752 * 225) < 2, Math.abs(ring.offsetTop + 6 - 0.051 * 117) < 2, Math.abs(h.offsetTop + 2 - 40.2 / 360 * 117) < 2].join(" "), "true true true");
@@ -188,7 +186,7 @@ if (MODE === "font") {
     check("open at the current one", on ? on.innerText + " " + (on.offsetTop >= el("fonts").scrollTop && on.offsetTop + on.offsetHeight <= el("fonts").scrollTop + el("fonts").clientHeight) : "none", "Segoe UI true");
     each(r, function (n) { if (n.innerText === "Georgia") g = n; }); check("each in its own font", g.currentStyle.fontFamily.replace(/["']/g, ""), "Georgia");
     check("the size", el("size").value, "10"); check("nothing changed", count("look"), 1);
-    check("typing goes to the list", document.activeElement === el("jump"), true); check("the sidebar leaves a press to the page", kept(g), true);
+    check("typing goes to the list", document.activeElement === el("jump"), true);
     el("jump").value = "g";
   });
   step(function () { check("typing g", fake.look.font, "Gabriola"); el("jump").value = "geo"; });
@@ -219,7 +217,6 @@ if (MODE === "wallpaper") {
     check("what's set", [ringed(), el("fit").value, slider("dim"), slider("through"), el("over").checked].join(" "), "wall-waves fill 60% 60 60 0% 2 0 true");
     check("the pictures", count("wallpapers") + " " + (el("wall-dusk").getElementsByTagName("img")[0].src === PNG), "1 true"); check("None has the background color", color(el("wall-none")), "#1D252D");
     check("no own picture yet", el("wall-own").getElementsByTagName("img").length + " " + words("wall-own"), "0 +");
-    each(["wall-dusk", "dim", "dim-knob", "through", "browse", "reset-background"], function (id) { check("the sidebar leaves a press to the page: " + id, kept(el(id)), true); });
     press(el("wall-dusk"));
   });
   step(function () { check("a press picks one", ringed() + " " + fake.look.wallpaper, "wall-dusk dusk"); el("fit").value = "tile"; at("dim", 0, 5); });

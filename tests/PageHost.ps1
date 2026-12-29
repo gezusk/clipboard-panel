@@ -1,32 +1,5 @@
 # Shared by the page tests: Windows' own Internet Explorer engine, and the stand-ins only compiled code can give it.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-# Hands the page a "System" object from outside, as the sidebar does. The newest page modes turn it into plain text,
-# which is why the page must stay in the older mode.
-Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @'
-using System; using System.Runtime.InteropServices; using System.Windows.Forms;
-[ComVisible(true)] public class SidebarGadget { public string path = "C:\\Gadgets\\Clipboard Panel.gadget"; }
-[ComVisible(true)] public class SidebarSystem { public SidebarGadget Gadget = new SidebarGadget(); }
-public static class Sidebar {
-    [ComImport, Guid("A6EF9860-C720-11D0-9337-00A0C90DCAA9"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IDispatchEx {
-        void A(); void B(); void C(); void D();
-        void GetDispID([MarshalAs(UnmanagedType.BStr)] string name, uint flags, out int id);
-        void InvokeEx(int id, uint locale, ushort flags, ref Params p, IntPtr result, IntPtr error, IntPtr caller);
-    }
-    [StructLayout(LayoutKind.Sequential)] struct Params { public IntPtr args, names; public uint argCount, nameCount; }
-    static readonly SidebarSystem system = new SidebarSystem();
-    public static void GiveTo(WebBrowser web) {
-        IDispatchEx window = (IDispatchEx)web.Document.Window.DomWindow;
-        int id; window.GetDispID("System", 3, out id);
-        IntPtr value = Marshal.AllocCoTaskMem(24), name = Marshal.AllocCoTaskMem(4);
-        try {
-            Marshal.GetNativeVariantForObject(new DispatchWrapper(system), value); Marshal.WriteInt32(name, -3);
-            Params p = new Params { args = value, names = name, argCount = 1, nameCount = 1 };
-            window.InvokeEx(id, 1033, 4, ref p, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-        } finally { Marshal.FreeCoTaskMem(value); Marshal.FreeCoTaskMem(name); }
-    }
-}
-'@
 # Drops something on the page the way Windows does, by calling the drop target Internet Explorer's engine registers.
 Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
 using System; using System.Collections.Generic; using System.Drawing; using System.Runtime.InteropServices; using System.Windows.Forms;

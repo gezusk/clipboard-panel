@@ -1,4 +1,4 @@
-# Runs the settings window's page in Windows' own Internet Explorer engine, with a stand-in sidebar, and then with the real helper.
+# Runs the settings window's page in Windows' own Internet Explorer engine, with a stand-in helper, and then with the real helper.
 # Run in Windows PowerShell 5.1:  powershell -Sta -File SettingsPageTests.ps1 [-Page <folder with settings.html>] [-Picture <png to save>] [-Dll <helper>]
 param([string]$Page = (Join-Path $PSScriptRoot '..\src\page'), [string]$Picture, [string]$Dll, [string[]]$Mode = @('normal', 'never', 'cancel', 'gone', 'broken', 'colors', 'font', 'many', 'wallpaper', 'real'))
 $ErrorActionPreference = 'Stop'
@@ -9,7 +9,7 @@ $failed = 0
 function Open-Page([string]$Name, $Helper) {
     [IO.File]::WriteAllText("$tmp\$Name.html", $html.Replace($tag, "<script>var MODE = '$Name';</script><script type=""text/javascript"" src=""settings-test.js""></script>$tag"))
     $script:web = New-Object Windows.Forms.WebBrowser
-    $web.ScriptErrorsSuppressed = $true; $web.ScrollBarsEnabled = $false; $web.Width = 300; $web.Height = 400   # the sidebar never makes this page larger than 300 by 400
+    $web.ScriptErrorsSuppressed = $true; $web.ScrollBarsEnabled = $false; $web.Width = 300; $web.Height = 400   # as in the settings window
     if ($Helper) { $web.ObjectForScripting = $Helper }
     $script:form = New-Object Windows.Forms.Form; $form.Controls.Add($web); [void]$web.Handle   # never shown
     $web.Navigate("$tmp\$Name.html")
@@ -18,7 +18,9 @@ function Wait-Page([int]$Ms) { $t = [Diagnostics.Stopwatch]::StartNew(); while (
 function Snap([string]$Name) { $web.Height = [int]($web.Document.InvokeScript('high')); [Windows.Forms.Application]::DoEvents(); [PageView]::Save($web.Document.DomDocument, 300, $web.Height, ($Picture -replace '\.png$', "-settings-$Name.png")) }
 try {
     if (-not (Test-Path "$Page\settings.html")) { "FAIL  page not found: $Page\settings.html"; exit 1 }
-    Copy-Item "$Page\settings.css", "$Page\settings.js", "$PSScriptRoot\settings-test.js" $tmp
+    Copy-Item "$Page\settings.css", "$PSScriptRoot\settings-test.js" $tmp
+    $script = [IO.File]::ReadAllText("$Page\settings.js"); if (([regex]::Matches($script, 'window\.external')).Count -ne 1) { throw 'settings.js does not ask for its helper as expected.' }
+    [IO.File]::WriteAllText("$tmp\settings.js", $script.Replace('window.external', 'window.theHelper()'))
     if (Test-Path "$Page\images") { Copy-Item "$Page\images" $tmp -Recurse }
     $html = [IO.File]::ReadAllText("$Page\settings.html"); $tag = '<script type="text/javascript" src="settings.js"></script>'
     if (-not $html.Contains($tag)) { throw 'settings.html does not load settings.js as expected.' }

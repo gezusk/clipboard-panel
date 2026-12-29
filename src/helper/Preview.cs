@@ -244,7 +244,7 @@ namespace ClipboardPanel
             return new Rectangle(new Point(right ? panel.Right + Gap : panel.Left - Gap - size.Width, top), size);
         }
 
-        // The gadget's window, if that's what is under the pointer.
+        // The panel's window, if that's what is under the pointer.
         private static Rectangle OwnWindowAt(Point p)
         {
             IntPtr w = GetAncestor(WindowFromPoint(p), 2); // GA_ROOT

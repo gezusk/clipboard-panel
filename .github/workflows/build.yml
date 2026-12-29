@@ -1,4 +1,4 @@
-# Builds the gadget and runs every test. Nothing is signed or handed out here.
+# Builds the program and runs every test. Nothing is signed or handed out here.
 name: Build and test
 
 on:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  gadget:
+  program:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:

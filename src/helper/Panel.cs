@@ -1,7 +1,7 @@
-// The functions the gadget page calls. It runs inside sidebar.exe, so nothing here may throw to the caller,
+// The functions the page calls. Nothing here may throw to the page,
 // and errors never include what was copied.
 //
-// Threads: the sidebar's thread calls everything public. One background thread does the slow work and all
+// Threads: the window's thread calls everything public. One background thread does the slow work and all
 // writing. The list, held clips and flags are only used while holding "gate", and never during slow work.
 using System;
 using System.Collections.Generic;
@@ -16,7 +16,6 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Timer = System.Windows.Forms.Timer;
 
-[assembly: AssemblyTitle("Clipboard Panel helper")]
 [assembly: ComVisible(false)]
 
 namespace ClipboardPanel
@@ -58,7 +57,8 @@ namespace ClipboardPanel
         private History history;
         private Thread worker;
         private FileCheck files;
-        private Timer timer, menuTimer, pressTimer, pasteTimer;
+        private Timer timer, pressTimer, pasteTimer;
+        private readonly Timer menuTimer = new Timer { Interval = 1 };
         private Press press;              // the press being watched, and what it was on
         private string pressed, pressedPart;
         private string copied;            // the clip that's flashing
@@ -72,6 +72,7 @@ namespace ClipboardPanel
         private int arrivals;                     // new clips since the start, and the tab of the latest
         private string arrivedIn = "";
         private Action nextMenu;
+        private bool stopped;               // it has closed. Before it has opened the clips, it's neither this nor running
         private bool menuOpen;
         private string notice = "";
         private DateTime noticeUntil, nextTidy, nextSaveTry, today;
@@ -83,7 +84,7 @@ namespace ClipboardPanel
         private HashSet<string> found;            // the clips that match, and what that was worked out from
         private string foundFor;
         private int filterChanges;
-        private IntPtr window;                    // the gadget's own
+        private IntPtr window;                    // the panel's own
         private int shortcuts;                    // how often the shortcut was pressed
 
         public Panel()
@@ -92,6 +93,9 @@ namespace ClipboardPanel
             Preview = new Preview(PreviewOf);
             Preview.Pointer = () => Pointer();
             Preview.Colors = () => ColorsOf(Shown);
+            // These work before the clips are open too: while something else has them, the panel can still be moved, hidden and closed.
+            menuTimer.Tick += delegate { OpenMenu(); };
+            moveTimer.Tick += delegate { WatchMove(); };
         }
 
         private DateTime Now { get { return DateTime.UtcNow + ClockShift; } }
@@ -101,6 +105,7 @@ namespace ClipboardPanel
         public string Start(string folder)
         {
             if (running) return Done;
+            stopped = false;
             Store opened = null;
             try
             {
@@ -134,7 +139,6 @@ namespace ClipboardPanel
                 settingsFile = new SettingsFile(folder);
                 walls = new Wallpaper(folder);
                 painter = null;
-                RemoveLeftOver();
                 settings = settingsFile.Load();
                 if (!settingsFile.Trusted && notice == "") Say(CantReadSettings, 3600);
                 today = Now.ToLocalTime().Date;
@@ -144,8 +148,6 @@ namespace ClipboardPanel
                 timer = new Timer { Interval = 1000 };
                 timer.Tick += delegate { Tick(); };
                 timer.Start();
-                menuTimer = new Timer { Interval = 1 };
-                menuTimer.Tick += delegate { OpenMenu(); };
                 pressTimer = new Timer { Interval = WatchMs };
                 pressTimer.Tick += delegate { WatchPress(); };
                 files = new FileCheck(PathsFor, p => Opener.There(p), () => Now, delegate { lock (gate) extra++; });
@@ -172,12 +174,13 @@ namespace ClipboardPanel
 
         public void Stop()
         {
+            stopped = true;
             if (!running) return;
             running = false;
             // If one of these fails, the rest still have to be done. The last one saves what isn't saved yet.
             foreach (Action step in new Action[]
             {
-                RemoveLast, () => CatchMouse(false), Recorder.Stop, () => timer.Dispose(), () => menuTimer.Dispose(), () => pressTimer.Dispose(), () => pasteTimer.Dispose(),
+                () => { if (HidePage != null) HidePage(false); }, Recorder.Stop, () => timer.Dispose(), () => { StopMoving(); moveTimer.Dispose(); }, () => menuTimer.Dispose(), () => pressTimer.Dispose(), () => pasteTimer.Dispose(),
                 Paster.Stop, Hotkey.Stop, () => files.Stop(), Preview.Stop, () => { if (menuOpen) PopupMenu.Close(); }, () => { if (menuOpen) InputBox.Close(); }, FinishSaving
             })
             {
@@ -422,7 +425,7 @@ namespace ClipboardPanel
             }
         }
 
-        // The page hands over its document once, which is how the helper learns which window is the gadget's.
+        // The page hands over its document once, which is how the helper learns which window is the panel's.
         public void Attach(object document)
         {
             try
@@ -434,13 +437,13 @@ namespace ClipboardPanel
             catch (Exception) { window = IntPtr.Zero; }
         }
 
-        // Whether keys go to the gadget now.
+        // Whether keys go to the panel now.
         public bool InFront()
         {
             try
             {
                 IntPtr now = InFrontNow();
-                if (window != IntPtr.Zero) return GetAncestor(now, 3) == GetAncestor(window, 3); // the sidebar gives each gadget a frame of its own
+                if (window != IntPtr.Zero) return GetAncestor(now, 3) == GetAncestor(window, 3);
                 uint process;
                 Native.GetWindowThreadProcessId(now, out process);
                 return process == Native.GetCurrentProcessId();
@@ -459,7 +462,7 @@ namespace ClipboardPanel
             shortcuts++;
         }
 
-        // The search box was clicked, so typing should go to the gadget.
+        // The search box was clicked, so typing should go to the panel.
         public string Type()
         {
             return Try(delegate
@@ -745,7 +748,7 @@ namespace ClipboardPanel
             });
         }
 
-        // Menus open once the sidebar has finished with the click.
+        // Menus open once the page has finished with the click.
         private void ShowSoon(Action menu)
         {
             nextMenu = menu;
@@ -754,7 +757,7 @@ namespace ClipboardPanel
 
         private void OpenMenu()
         {
-            Try(delegate
+            TryAlways(delegate
             {
                 menuTimer.Stop();
                 if (menuOpen) return Done;
@@ -983,14 +986,14 @@ namespace ClipboardPanel
             }
         }
 
-        private string Try(Func<string> action)
+        private string Try(Func<string> action) { return running ? TryAlways(action) : Error("Clipboard Panel isn't running"); }
+
+        // For what doesn't need the clips: moving the panel, and its own menu.
+        private string TryAlways(Func<string> action)
         {
+            if (stopped) return Error("Clipboard Panel isn't running");
             string message;
-            try
-            {
-                if (!running) return Error("Clipboard Panel isn't running");
-                return action();
-            }
+            try { return action(); }
             catch (PanelException ex) { message = ex.Message; }
             catch (ClipboardBusyException ex) { message = ex.Message; }
             catch (InvalidDataException) { message = CantRead; }

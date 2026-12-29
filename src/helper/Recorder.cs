@@ -59,7 +59,7 @@ namespace ClipboardPanel
         private Action busy;
         private IDisposable watcher;
         private Timer reader;
-        private IntPtr lastWindow; // of the last program in use outside the sidebar
+        private IntPtr lastWindow; // of the last program in use other than this one
         private string source = "";
         private int triesLeft;
 
@@ -115,7 +115,7 @@ namespace ClipboardPanel
                 if (reader != null) reader.Stop();
                 heard(c);
             }
-            catch (Exception) { } // nothing may reach the sidebar
+            catch (Exception) { } // nothing may stop the program
         }
 
         // Windows' own wait for a locked clipboard can take a second, so check first and let the timer wait.
@@ -457,7 +457,7 @@ namespace ClipboardPanel
         }
     }
 
-    // Tells the recorder when something is copied, and which program outside the sidebar is in front.
+    // Tells the recorder when something is copied, and which other program is in front.
     internal class Watcher : NativeWindow, IDisposable
     {
         private const int WmClipboardUpdate = 0x031D;

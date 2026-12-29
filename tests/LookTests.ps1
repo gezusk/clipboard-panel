@@ -48,7 +48,7 @@ Check 'without the gadget''s folder' (New-Object ClipboardPanel.Painter "$gadget
 $c = Colors @{ background = '#224466' }; $ms = Fastest { $painter.Pictures($c, 30, 24) }; Check "fast enough to follow a slider ($ms ms)" ($ms -lt 100) $true
 
 '== The look on the panel'
-function LookPanel { $x = NewPanel; $x.GadgetFolder = $gadget; $x }
+function LookPanel { $x = NewPanel; $x.PageFolder = $gadget; $x }
 function Back-Of($P) { $r = ($P.PanelSize() | ConvertFrom-Json).background; if ($r -eq 'images/panel.png') { return 'as it came' }; $b = New-Object Drawing.Bitmap "$gadget\$r"; try { Hex $b.GetPixel(140, 500) } finally { $b.Dispose() } }
 function Shown($P) { $a = $P.Appearance() | ConvertFrom-Json; "$($a.usual) $($a.font) $($a.fontSize) $($a.colors.'#1d252d')" }
 $f = NewFolder; $p = LookPanel; [void]$p.Start($f); $n = $p.Looks()

@@ -1,14 +1,14 @@
-// The settings window. The sidebar opens it from the wrench and draws OK and Cancel. Everything is checked, saved and
-// carried out by the helper that's already running in the panel. Colors and the font show on the panel right away, and
-// Cancel puts them back. Nothing else changes until OK.
+// The settings window's page. The window around it has OK and Cancel. Everything is checked, saved and carried out by the
+// helper that's already running in the panel. Colors and the font show on the panel right away, and Cancel puts them back.
+// Nothing else changes until OK.
 //
 // Same old page mode as main.js, so the same limits. The boxes are looked at several times a second instead of waiting
-// for their events, because the sidebar doesn't pass on every one.
+// for their events.
 (function () {
   var LOOK_MS = 100, PAUSE_MS = 350, DRAG_MS = 30, NAME_MS = 1000;
   var BOXES = { days: { least: 1, most: 365 }, clips: { least: 10, most: 2000 }, images: { least: 10, most: 2000 }, size: { least: 8, most: 20 } };
 
-  var helper = null, parse = null, timer = null, closed = false;
+  var helper = null, timer = null, closed = false;
   var tried = "", changed = "", changedAt = 0; // the clip settings the yellow line is about, and the ones on screen
   var clears = 0;
   var holding = false; // the shortcut box has the cursor
@@ -35,10 +35,11 @@
   var WALLS = ["none", "dusk", "waves", "wood", "own"], STEP = 5;
   // The sliders by id: what each one sets, and how far it goes. "clear" itself would find the Clear clips buttons, which have that name.
   var SLIDERS = { dim: { sets: "dim", most: 100 }, through: { sets: "clear", most: 90 } };
-  var walls = null;                 // the small pictures, by name. "own" is there once the user has picked one.
+  var walls = null;                 // the small pictures, by name. "own" is there once one was picked.
   var pickedNumber = null, wallNote = "", hard = false;
 
   function el(id) { return document.getElementById(id); }
+  function parse(s) { return eval("(" + String(s).replace(/[\u0085\u2028\u2029]/g, " ") + ")"); }
   function say(id, text) {
     if (el(id).innerText !== text) el(id).innerText = text;
     el(id).style.display = text ? "block" : "none";
@@ -141,7 +142,7 @@
   function copy(from) { var to = {}; for (var k in from) to[k] = from[k]; return to; }
   function colorOf(kind) { return kind === "textColor" ? style.textColor || automatic : style[kind]; }
 
-  // Takes what was typed or ticked. The sidebar doesn't pass on every event, so the boxes are looked at instead.
+  // Takes what was typed or ticked.
   function takeLook() {
     var auto = el("auto").checked, code = el("code");
     if (auto && style.textColor) { style.textColor = ""; showColors(); }
@@ -237,7 +238,6 @@
   function letGo() { if (dragging) clearInterval(dragging); dragging = null; }
   function limit(n, most) { return Math.max(0, Math.min(most, n)); }
 
-  // The sidebar moves a window with the mouse unless what's pressed, or something around it, has an onmousedown property.
   function onPress(id, action) {
     el(id).onmousedown = function () {
       var e = window.event;
@@ -328,7 +328,7 @@
       node.appendChild(img);
     }
   }
-  // Windows' own picker is open for as long as the user likes. The helper says when it has closed, and with what.
+  // Windows' own picker is open for as long as it takes. The helper says when it has closed, and with what.
   function lookForPicture() {
     var p = parse(helper.PickedWallpaper());
     if (p.number === pickedNumber) return;
@@ -442,16 +442,17 @@
   }
 
   // ---- Closing
-  function onClosing(e) {
-    if (e.closeAction !== e.Action.commit) { cancel(); return; }
-    // OK was pressed before the yellow line could show, so the window stays open for it to be read.
-    if (warn()) { e.cancel = true; return; }
+  // The window calls this for OK (true) and for anything else that closes it. The answer is whether it may close.
+  window.closing = function (ok) {
+    if (!ok || closed) { cancel(); return true; }
+    if (warn()) return false; // OK was pressed before the yellow line could show, so the window stays open for it to be read
     closed = true;
     stop();
     settle("size");
     takeLook();
     helper.SaveSettings(everything());
-  }
+    return true;
+  };
   function cancel() {
     if (closed) return;
     closed = true;
@@ -462,9 +463,7 @@
 
   window.onload = function () {
     try {
-      var panel = System.Gadget.document.parentWindow.clipboardPanel;
-      helper = panel.helper;
-      parse = panel.parse;
+      helper = window.external;
       var now = parse(helper.ReadSettings());
       if (now.error) throw new Error(now.error);
       el(now.clearDays ? "after" : "never").checked = true;
@@ -487,12 +486,11 @@
       if (!now.message) tried = changed; // what's saved already counts, so there's nothing to warn about
       hint("");
       el("keys").attachEvent("onkeydown", onKeys);
-      System.Gadget.onSettingsClosing = onClosing;
       timer = setInterval(look, LOOK_MS);
     } catch (e) {
       closed = true;
       el("all").style.display = "none";
-      say("problem", "Settings can't be opened. Close the panel and add it again.");
+      say("problem", "Settings can't be opened. Close Clipboard Panel and open it again.");
     }
   };
   window.onunload = cancel;

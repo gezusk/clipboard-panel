@@ -1,4 +1,4 @@
-# A quick look at how the Clipboard Panel gadget is doing. It only reads: it changes nothing, saves nothing, and never shows
+# A quick look at how Clipboard Panel is doing. It only reads: it changes nothing, saves nothing, and never shows
 # what's in a clip.
 #
 # Run in Windows PowerShell:  .\Check-Panel.ps1
@@ -7,12 +7,12 @@
 param(
     [string]$Phrase,
     [string]$Folder = "$env:LOCALAPPDATA\ClipboardPanel",
-    [string]$Gadget = "$env:LOCALAPPDATA\Microsoft\Windows Sidebar\Gadgets\ClipboardPanel.gadget",
+    [string]$Program = "$env:LOCALAPPDATA\Programs\Clipboard Panel\ClipboardPanel.exe",
     # Tests replace this.
     [scriptblock]$FindCrashes = {
         try { $found = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', 'Application Hang'; StartTime = [DateTime]::Now.AddDays(-7) } -ErrorAction Stop }
         catch { if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') { return }; throw }
-        $found | Where-Object { "$($_.Properties[0].Value)" -eq 'sidebar.exe' } | ForEach-Object { [pscustomobject]@{ When = $_.TimeCreated; What = $(if ($_.ProviderName -like '*Hang') { 'hang' } else { 'crash' }) } }
+        $found | Where-Object { "$($_.Properties[0].Value)" -eq 'ClipboardPanel.exe' } | ForEach-Object { [pscustomobject]@{ When = $_.TimeCreated; What = $(if ($_.ProviderName -like '*Hang') { 'hang' } else { 'crash' }) } }
     }
 )
 $ErrorActionPreference = 'Stop'
@@ -24,11 +24,11 @@ function Files([string]$Where, [string]$Filter = '*') { if (Test-Path -LiteralPa
 "Clipboard Panel check, $([DateTime]::Now.ToString('MM/dd/yyyy h:mm tt', $us))"
 
 Add-Type -Namespace ClipboardPanelCheck -Name Used -MemberDefinition '[DllImport("user32.dll")] public static extern int GetGuiResources(IntPtr process, int kind);'
-$running = @(Get-Process sidebar -ErrorAction SilentlyContinue | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId | ForEach-Object {
+$running = @(Get-Process ClipboardPanel -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq (Get-Process -Id $PID).SessionId -and $_.Path -eq $Program } | ForEach-Object {
     $up = [DateTime]::Now - $_.StartTime
     "running for $([int][Math]::Floor($up.TotalDays)) days and $($up.Hours) hours, $([int]($_.PrivateMemorySize64 / 1MB)) MB, GDI $([ClipboardPanelCheck.Used]::GetGuiResources($_.Handle, 0)), USER $([ClipboardPanelCheck.Used]::GetGuiResources($_.Handle, 1)), handles $($_.HandleCount)"
 })
-Say 'Sidebar' $(if ($running) { $running } else { 'not running' })
+Say 'Program' $(if ($running) { $running } else { 'not running' })
 
 try {
     $crashes = @(& $FindCrashes)
@@ -36,12 +36,12 @@ try {
 }
 catch { Say 'Crashes, hangs' "Windows' log couldn't be read" }
 
-$version = if (Test-Path -LiteralPath "$Gadget\gadget.xml") { "version $(([xml][IO.File]::ReadAllText("$Gadget\gadget.xml")).gadget.version)" } else { 'not installed' }
+$version = if (Test-Path -LiteralPath $Program) { "version $([Diagnostics.FileVersionInfo]::GetVersionInfo($Program).FileVersion)" } else { 'not installed' }
 $clips = @(Files "$Folder\clips"); $size = ($clips | Measure-Object Length -Sum).Sum
 Say 'Panel' "$version, $(if (Test-Path -LiteralPath "$Folder\panel.lock") { 'open' } else { 'closed' }), $(@($clips | Where-Object Name -match '^[0-9a-f]{32}\.dat$').Count) saved clips, $(if ($size -ge 1MB) { "$([Math]::Round($size / 1MB, 1)) MB" } else { "$([int][Math]::Ceiling($size / 1KB)) KB" })"
 
 $left = @(
-    Many @(Files "$Gadget\look" 'see-*' | Where-Object LastWriteTime -lt ([DateTime]::Now.AddMinutes(-1))).Count 'see-through picture' 'see-through pictures'
+    Many @(Files $Folder 'see-*' | Where-Object LastWriteTime -lt ([DateTime]::Now.AddMinutes(-1))).Count 'see-through picture' 'see-through pictures'
     Many @(Files "$Folder\open" | Where-Object LastWriteTime -lt ([DateTime]::Now.AddDays(-1).AddHours(-1))).Count 'temporary copy' 'temporary copies'   # they're cleared once an hour
     Many @(Files $Folder '*.bad*').Count 'damaged list' 'damaged lists'
 ) | Where-Object { $_ }
@@ -53,7 +53,7 @@ else {
     # As text is usually saved: one byte a letter, or two.
     $bytes = [Text.Encoding]::GetEncoding(28591); $want = 'UTF8', 'Unicode' | ForEach-Object { $bytes.GetString([Text.Encoding]::$_.GetBytes($Phrase.Trim())) }
     $looked = 0; $closed = 0; $found = @()
-    foreach ($where in $Folder, $Gadget) {
+    foreach ($where in $Folder, (Split-Path $Program)) {
         foreach ($f in Files $where) {
             if ($f.Name -eq 'panel.lock') { continue }   # empty, and held by the panel while it's open
             try { $s = [IO.File]::Open($f.FullName, 'Open', 'Read', 'ReadWrite, Delete') } catch [IO.FileNotFoundException] { continue } catch { $closed++; continue }
