@@ -75,8 +75,8 @@ try {
     $asked = New-Object Threading.EventWaitHandle $false, 'AutoReset', "Local\$name show"; $told = New-Object Threading.EventWaitHandle $false, 'AutoReset', "Local\$name close"
     if (-not $made) { throw 'The stand-in for an open panel could not be made.' }
     Check 'a second copy asks the first to show itself, and ends' "$([ClipboardPanel.Program]::Run($name, "$tmp\never", $null)) $($asked.WaitOne(0)) $(Test-Path "$tmp\never")" '0 True False'
-    $other = [PowerShell]::Create().AddScript({ param($n) [Reflection.Assembly]::LoadWithPartialName('System') | Out-Null; $m = [Threading.Mutex]::OpenExisting("Local\$n"); [void]$m.WaitOne(); $e = [Threading.EventWaitHandle]::OpenExisting("Local\$n close"); [void]$e.WaitOne(5000); Start-Sleep -Milliseconds 1500; $m.ReleaseMutex(); $m.Dispose() }).AddArgument($name)
-    $h = $other.BeginInvoke(); $one.ReleaseMutex(); Start-Sleep -Milliseconds 300
+    $other = [PowerShell]::Create().AddScript({ param($n) [Reflection.Assembly]::LoadWithPartialName('System') | Out-Null; $m = [Threading.Mutex]::OpenExisting("Local\$n"); [void]$m.WaitOne(); $e = [Threading.EventWaitHandle]::OpenExisting("Local\$n close"); $i = [Threading.EventWaitHandle]::OpenExisting("Local\$n in"); [void]$i.Set(); $i.Dispose(); [void]$e.WaitOne(15000); Start-Sleep -Milliseconds 3000; $m.ReleaseMutex(); $m.Dispose() }).AddArgument($name)
+    $in = New-Object Threading.EventWaitHandle $false, 'AutoReset', "Local\$name in"; $h = $other.BeginInvoke(); $one.ReleaseMutex(); if (-not $in.WaitOne(15000)) { throw 'The stand-in for an open panel did not start.' }; $in.Dispose()
     Check 'one that is still saving is waited for, but not forever' "$([ClipboardPanel.Program]::CloseRunning($name, 1)) $([ClipboardPanel.Program]::CloseRunning($name, 10))" 'False True'; $other.EndInvoke($h)
     $asked.Dispose(); $told.Dispose(); $one.Dispose(); Check 'none is open' ([ClipboardPanel.Program]::CloseRunning($name, 1)) $true
     Check 'without a file of its own, as here, it installs nothing' ([ClipboardPanel.Program]::Main([string[]]@())) 1
