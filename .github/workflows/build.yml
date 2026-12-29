@@ -29,4 +29,4 @@ jobs:
 
       - name: Build and test
         shell: cmd
-        run: powershell -NoProfile -Sta -ExecutionPolicy Bypass -File build.ps1
+        run: powershell -NoProfile -Sta -ExecutionPolicy Bypass -File build.ps1 -AtOnce 3
